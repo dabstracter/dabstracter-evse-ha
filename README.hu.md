@@ -8,7 +8,7 @@ telefonra tervezett Lovelace kártya is (`dabstracter-charger-card`), amit az in
 
 | | |
 |---|---|
-| Verzió | 0.3.1 ([változásnapló](CHANGELOG.md)) |
+| Verzió | 0.3.2 ([változásnapló](CHANGELOG.md)) |
 | Home Assistant | 2025.1 vagy újabb (a logó megjelenítéséhez 2026.x) |
 | Töltő firmware | 2.8.76 vagy újabb (`/api/mini`) |
 | Kapcsolat | helyi HTTP, lekérdezéses (`local_polling`) |
@@ -127,7 +127,7 @@ Ami a töltőn nincs bekötve (pl. nincs P1 mérő vagy inverter), az „ismeret
 | binary_sensor | Célidős töltés aktív | `plan_active` | attribútumban a terv (`deadlineHm`, `etaHm`, `reachable`…) |
 | binary_sensor | Fail-safe / biztonsági leállás | `fail_safe` | diagnosztikai |
 | select | Üzemmód | `mode` | MAN / PV / PV ECO / FAST |
-| number | Max. áram | `max_current` | MAN-ban a kézi áram, más módban a felső korlát (mint a töltő +/- gombja); `minA`…32 A |
+| number | Max. áram | `max_current` | MAN-ban a kézi áram, más módban a felső korlát (mint a töltő +/- gombja); `minA` … telepítési max. áram (firmware 2.8.113+, különben 32 A) |
 | button | Start | `start` | a firmware-ben MAN módba vált, kézi árammal indít (mint a helyi gomb) |
 | button | Stop | `stop` | |
 | button | Autó ébresztése (CP) | `cpwake` | CP-relés ébresztés, ha az autó alszik |

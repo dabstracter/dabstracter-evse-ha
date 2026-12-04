@@ -40,12 +40,20 @@ class DabMaxCurrent(DabstracterEntity, NumberEntity):
     _attr_device_class = NumberDeviceClass.CURRENT
     _attr_native_unit_of_measurement = UnitOfElectricCurrent.AMPERE
     _attr_native_step = 1
-    _attr_native_max_value = 32
     _attr_mode = NumberMode.SLIDER
 
     def __init__(self, coordinator) -> None:
         """Init."""
         super().__init__(coordinator, "max_current")
+
+    @property
+    def native_max_value(self) -> float:
+        """Installation max current (firmware 2.8.113+: neither the manual current nor the cap may exceed it)."""
+        inst = self.coordinator.data.mini.get("instA") or self.coordinator.data.status_path("dlm", "instMaxA")
+        try:
+            return float(inst) if inst else 32.0
+        except (TypeError, ValueError):
+            return 32.0
 
     @property
     def native_min_value(self) -> float:
@@ -63,7 +71,13 @@ class DabMaxCurrent(DabstracterEntity, NumberEntity):
     def extra_state_attributes(self):
         """Both values, so a card can show what the slider means."""
         m = self.coordinator.data.mini
-        return {"manual_current": m.get("manA"), "current_cap": m.get("maxA"), "fuse": m.get("fuse"), "phases": m.get("ph")}
+        return {
+            "manual_current": m.get("manA"),
+            "current_cap": m.get("maxA"),
+            "installation_max": m.get("instA"),
+            "fuse": m.get("fuse"),
+            "phases": m.get("ph"),
+        }
 
     async def async_set_native_value(self, value: float) -> None:
         """Send {cmd: maxA}."""

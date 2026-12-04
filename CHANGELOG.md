@@ -1,5 +1,13 @@
 # Változásnapló
 
+## 0.3.2 – Telepítési max. áram (2026-12-04)
+
+- **Javítás:** az áram-állító (és a kártya csúszkája, −/+ gombja) felső határa a töltő **telepítési max. árama**
+  (firmware 2.8.113+, Config → DLM → Telepítési max. áram), nem a beégetett 32 A. Régebbi firmware-en marad 32 A.
+  A „Max. áram” entitás új attribútuma: `installation_max`.
+- A „Töltési teljesítmény” szenzor `estimated` attribútuma megmutatja, hogy az érték mért (külső EVSE-mérő,
+  firmware 2.8.111+) vagy becsült.
+
 ## 0.3.1 – Kompakt kártya (2026-11-20)
 
 - A kártya alapból **kompakt nézetben** jelenik meg, a teljes nézet kb. negyedén: állapot és teljesítmény egy

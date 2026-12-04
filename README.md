@@ -8,7 +8,7 @@ card (`dabstracter-charger-card`) that the integration loads automatically.
 
 | | |
 |---|---|
-| Version | 0.3.1 ([changelog](CHANGELOG.md)) |
+| Version | 0.3.2 ([changelog](CHANGELOG.md)) |
 | Home Assistant | 2025.1 or newer (logo display needs 2026.x) |
 | Charger firmware | 2.8.76 or newer (`/api/mini`) |
 | Connection | local HTTP polling (`local_polling`) |
@@ -124,7 +124,7 @@ Inputs that are not wired on the charger (e.g. no P1 meter or inverter) stay “
 | binary_sensor | Deadline plan active | `plan_active` | plan details in attributes |
 | binary_sensor | Fail-safe | `fail_safe` | diagnostic |
 | select | Mode | `mode` | MAN / PV / PV ECO / FAST |
-| number | Max current | `max_current` | manual current in MAN, upper cap otherwise; `minA`…32 A |
+| number | Max current | `max_current` | manual current in MAN, upper cap otherwise; `minA` … installation max (firmware 2.8.113+, else 32 A) |
 | button | Start | `start` | switches to MAN and starts with manual current |
 | button | Stop | `stop` | |
 | button | Wake car (CP) | `cpwake` | CP-relay wake if the car is asleep |

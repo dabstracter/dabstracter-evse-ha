@@ -83,6 +83,8 @@ SENSORS: tuple[DabSensorDescription, ...] = (
         native_unit_of_measurement=UnitOfPower.WATT,
         suggested_display_precision=0,
         value_fn=lambda d: _num(d.mini.get("pW")),
+        # firmware: true = estimated from the PWM / EVSE module, false = measured (EVSE meter, 2.8.111+)
+        attrs_fn=lambda d: {"estimated": d.mini.get("est")} if "est" in d.mini else None,
     ),
     DabSensorDescription(
         key="charging_current",
