@@ -1,0 +1,4 @@
+card/node_modules/
+card/dist/
+__pycache__/
+*.pyc

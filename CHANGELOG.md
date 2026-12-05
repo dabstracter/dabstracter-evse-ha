@@ -1,5 +1,14 @@
 # Változásnapló
 
+## 0.3.3 – HACS-bírálat javításai (2026-12-05)
+
+- **Saját HTTP-munkamenet:** az integráció bejegyzésenként (és a beállítás ellenőrzésekor) saját, süti-tár nélküli
+  munkamenetet használ a Home Assistant közös munkamenete helyett, így a töltő bejelentkezési sütije nem kerül
+  a közös süti-tárba. Eltávolításkor a munkamenet bezárul.
+- **A kártya forrása a publikus repóban:** `card/` (TypeScript-forrás, `package.json`, lockfájl, build-beállítás).
+  A *Card build* ellenőrzés a publikus repóban is minden pushnál újrafordítja a kártyát, és hibát jelez, ha a
+  kiadott fájl eltér a forrástól. Leírás: README „Building the card”.
+
 ## 0.3.2 – Telepítési max. áram (2026-12-04)
 
 - **Javítás:** az áram-állító (és a kártya csúszkája, −/+ gombja) felső határa a töltő **telepítési max. árama**

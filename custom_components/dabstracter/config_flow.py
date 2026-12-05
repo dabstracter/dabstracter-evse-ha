@@ -11,7 +11,6 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.core import callback
 from homeassistant.const import CONF_HOST
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
@@ -51,6 +50,7 @@ from .const import (
     STATUS_INTERVAL,
     USERNAMES,
 )
+from .session import new_session
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -96,8 +96,9 @@ class DabstracterConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def _validate(self, data: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, str]]:
         """Try the credentials. Returns (status json, errors)."""
+        session = new_session(self.hass)  # own session, closed after the check
         api = DabstracterApi(
-            async_get_clientsession(self.hass),
+            session,
             data[CONF_HOST],
             token=data.get(CONF_TOKEN),
             username=data.get(CONF_USERNAME),
@@ -114,6 +115,8 @@ class DabstracterConfigFlow(ConfigFlow, domain=DOMAIN):
         except DabstracterError:
             _LOGGER.exception("Unexpected answer from %s", data[CONF_HOST])
             return {}, {"base": "unknown"}
+        finally:
+            await session.close()
         if "dlm" not in status or "ev" not in status:
             return {}, {"base": "not_dabstracter"}
         role = (status.get("auth") or {}).get("role")
@@ -155,7 +158,12 @@ class DabstracterConfigFlow(ConfigFlow, domain=DOMAIN):
         host = discovery_info.host
         if discovery_info.port and discovery_info.port != 80:
             host = f"{host}:{discovery_info.port}"
-        if not await probe(async_get_clientsession(self.hass), host):
+        session = new_session(self.hass)
+        try:
+            found = await probe(session, host)
+        finally:
+            await session.close()
+        if not found:
             return self.async_abort(reason="not_dabstracter")
         name = (discovery_info.hostname or discovery_info.name or host).split(".")[0].lower()
         await self.async_set_unique_id(name)

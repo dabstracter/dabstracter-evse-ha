@@ -8,7 +8,7 @@ card (`dabstracter-charger-card`) that the integration loads automatically.
 
 | | |
 |---|---|
-| Version | 0.3.2 ([changelog](CHANGELOG.md)) |
+| Version | 0.3.3 ([changelog](CHANGELOG.md)) |
 | Home Assistant | 2025.1 or newer (logo display needs 2026.x) |
 | Charger firmware | 2.8.76 or newer (`/api/mini`) |
 | Connection | local HTTP polling (`local_polling`) |
@@ -287,6 +287,20 @@ The card also uses a Home Assistant websocket command: `dabstracter/status` (`de
 - Device unique id is the charger hostname (`wifi.host`). From firmware 2.8.110 the MAC address is also attached to the device.
 - If the charger is unreachable, entities go unavailable and HA retries every 5 s.
 - Zeroconf hits are verified against `/api/status` before they are offered.
+
+## Building the card
+
+The card bundle in `custom_components/dabstracter/www/dabstracter-charger-card.js` is built from the
+TypeScript source in [`card/src`](card/src) (Lit, bundled with esbuild):
+
+```bash
+cd card
+npm ci
+npm run build   # writes dist/ and copies the bundle into custom_components/dabstracter/www/
+```
+
+The repository's *Card build* check rebuilds it on every push and fails if the committed bundle differs
+from the source.
 
 ## License
 

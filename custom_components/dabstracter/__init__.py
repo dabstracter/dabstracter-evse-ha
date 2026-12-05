@@ -13,7 +13,6 @@ from homeassistant.const import CONF_HOST, Platform
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv, device_registry as dr
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
 from .api import DabstracterApi
@@ -35,6 +34,7 @@ from .const import (
 from .coordinator import DabstracterConfigEntry, DabstracterCoordinator
 from .helpers import run_api
 from .mqtt_check import async_track_mqtt_duplicate
+from .session import new_session
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -195,15 +195,21 @@ def _coordinator_for_call(hass: HomeAssistant, call: ServiceCall) -> Dabstracter
 
 async def async_setup_entry(hass: HomeAssistant, entry: DabstracterConfigEntry) -> bool:
     """Set up a charger from a config entry."""
+    session = new_session(hass)  # own session: the login cookie stays with this entry
     api = DabstracterApi(
-        async_get_clientsession(hass),
+        session,
         entry.data[CONF_HOST],
         token=entry.data.get(CONF_TOKEN),
         username=entry.data.get(CONF_USERNAME),
         password=entry.data.get(CONF_PASSWORD),
     )
     coordinator = DabstracterCoordinator(hass, entry, api)
-    await coordinator.async_config_entry_first_refresh()
+    try:
+        await coordinator.async_config_entry_first_refresh()
+    except BaseException:
+        await session.close()
+        raise
+    entry.async_on_unload(session.close)
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     async_track_mqtt_duplicate(hass, entry)

@@ -8,7 +8,7 @@ telefonra tervezett Lovelace kártya is (`dabstracter-charger-card`), amit az in
 
 | | |
 |---|---|
-| Verzió | 0.3.2 ([változásnapló](CHANGELOG.md)) |
+| Verzió | 0.3.3 ([változásnapló](CHANGELOG.md)) |
 | Home Assistant | 2025.1 vagy újabb (a logó megjelenítéséhez 2026.x) |
 | Töltő firmware | 2.8.76 vagy újabb (`/api/mini`) |
 | Kapcsolat | helyi HTTP, lekérdezéses (`local_polling`) |
@@ -293,6 +293,19 @@ A kártya a HA felé egy saját websocket-parancsot is használ: `dabstracter/st
 - Az eszköz egyedi azonosítója a töltő gépneve (`wifi.host`). 2.8.110-es firmware-től a MAC-cím is az eszközhöz kerül.
 - Ha a töltő nem érhető el, az entitások „nem elérhető” állapotba kerülnek, és a HA 5 s-onként újrapróbál.
 - A zeroconf-találatot az integráció a `/api/status` válaszával ellenőrzi, mielőtt felajánlja.
+
+## A kártya fordítása
+
+A `custom_components/dabstracter/www/dabstracter-charger-card.js` a [`card/src`](card/src) TypeScript-forrásból
+készül (Lit, esbuild):
+
+```bash
+cd card
+npm ci
+npm run build   # a dist/ mappába ír, és bemásolja a fájlt a custom_components/dabstracter/www/ alá
+```
+
+A repó *Card build* ellenőrzése minden pushnál újrafordítja, és hibát jelez, ha a commitolt fájl eltér a forrástól.
 
 ## Licenc
 
