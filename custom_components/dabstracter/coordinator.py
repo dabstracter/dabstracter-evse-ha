@@ -13,13 +13,14 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .api import DabstracterApi, DabstracterAuthError, DabstracterError
+from .api import DabstracterApi, DabstracterAuthError, DabstracterConnectionError, DabstracterError
 from .const import (
     CONF_ENERGY_INTERVAL,
     CONF_SCAN_INTERVAL,
     CONF_STATUS_INTERVAL,
     DOMAIN,
     ENERGY_INTERVAL,
+    FAIL_TOLERANCE,
     SCAN_INTERVAL,
     STATUS_INTERVAL,
 )
@@ -115,6 +116,7 @@ class DabstracterCoordinator(DataUpdateCoordinator[DabstracterData]):
         self._status_at: datetime | None = None
         self._energy_at: datetime | None = None
         self._force_slow = False
+        self._fails = 0  # consecutive polls without an answer
         self.last_ok: datetime | None = None  # time of the last successful poll (card footer)
         # target-time charging draft, set by the plan number / time entities (restored on restart)
         self.plan_kwh: float = 20.0
@@ -148,7 +150,15 @@ class DabstracterCoordinator(DataUpdateCoordinator[DabstracterData]):
                     _LOGGER.debug("energy fetch failed, keeping old data: %s", err)
         except DabstracterAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
+        except DabstracterConnectionError as err:
+            self._fails += 1
+            if self.data is not None and self._fails <= FAIL_TOLERANCE:
+                # keep the last values (and last_ok, so the card shows their age); retry next poll
+                _LOGGER.debug("poll %s/%s without answer, keeping last data: %s", self._fails, FAIL_TOLERANCE, err)
+                return data
+            raise UpdateFailed(str(err)) from err
         except DabstracterError as err:
             raise UpdateFailed(str(err)) from err
+        self._fails = 0
         self.last_ok = dt_util.utcnow()
         return data

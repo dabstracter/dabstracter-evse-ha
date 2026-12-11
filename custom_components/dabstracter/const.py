@@ -23,6 +23,9 @@ STATUS_INTERVAL: Final = timedelta(seconds=30)
 ENERGY_INTERVAL: Final = timedelta(seconds=60)
 
 REQUEST_TIMEOUT: Final = 8
+# Consecutive failed polls (no answer / timeout) answered with the last data before the
+# entities go unavailable: one lost request on a busy Wi-Fi is not an outage.
+FAIL_TOLERANCE: Final = 2
 
 # options flow (seconds)
 CONF_SCAN_INTERVAL: Final = "scan_interval"

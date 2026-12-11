@@ -1,5 +1,13 @@
 # Változásnapló
 
+## 0.3.4 – Egy kimaradt lekérdezés nem tesz elérhetetlenné (2026-12-11)
+
+- **Hibatűrés:** ha a töltő egy-két lekérdezésre (5 s-onként) nem válaszol időben – például terhelt Wi-Fi-n elveszett
+  csomag miatt –, az entitások az utolsó értéket mutatják tovább, és nem lesznek „nem elérhetők”. Csak a harmadik
+  egymás utáni sikertelen lekérdezés (kb. 15–40 s kiesés) után válnak elérhetetlenné. Eddig egyetlen kimaradt válasz is
+  5 másodpercre minden EVSE-entitást „nem elérhető”-re tett (naponta többször, a fail-safe érzékelőt is).
+  A kártya „utoljára frissítve” ideje ilyenkor nem frissül, így látszik az adat kora.
+
 ## 0.3.3 – HACS-bírálat javításai (2026-12-05)
 
 - **Saját HTTP-munkamenet:** az integráció bejegyzésenként (és a beállítás ellenőrzésekor) saját, süti-tár nélküli

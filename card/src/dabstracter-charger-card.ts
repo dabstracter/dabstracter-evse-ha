@@ -5,7 +5,7 @@
 // device + translation_key of the dabstracter integration; each one can be overridden in the editor.
 import { LitElement, html, svg, css, nothing, type PropertyValues, type TemplateResult } from "lit";
 
-const VERSION = "0.3.3";
+const VERSION = "0.3.4";
 
 type HassEntity = { entity_id: string; state: string; attributes: Record<string, any> };
 type EntReg = { entity_id: string; device_id?: string; platform?: string; translation_key?: string };
