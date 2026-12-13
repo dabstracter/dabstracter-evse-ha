@@ -9,6 +9,7 @@ from homeassistant.core import HomeAssistant
 
 from .const import CONF_PASSWORD, CONF_TOKEN
 from .coordinator import DabstracterConfigEntry
+from .p1_coordinator import P1Coordinator
 
 TO_REDACT = {
     CONF_TOKEN,
@@ -24,6 +25,9 @@ TO_REDACT = {
     "deviceId",
     "pvIp",
     "mqttUri",
+    "unique_id",
+    "mac",
+    "hostname",
 }
 
 
@@ -32,6 +36,16 @@ async def async_get_config_entry_diagnostics(
 ) -> dict[str, Any]:
     """Config (secrets redacted) and the last answers of the charger."""
     coordinator = entry.runtime_data
+    if isinstance(coordinator, P1Coordinator):
+        p1 = coordinator.data
+        return {
+            "entry": async_redact_data(dict(entry.data), TO_REDACT),
+            "auth": {"password": coordinator.api.has_password, "status_locked": coordinator.status_locked},
+            "last_update_success": coordinator.last_update_success,
+            "data": async_redact_data(p1.data, TO_REDACT),
+            "status": async_redact_data(p1.status, TO_REDACT),
+            "diag": async_redact_data(p1.diag, TO_REDACT),
+        }
     data = coordinator.data
     energy = dict(data.energy)
     for key in ("days", "months", "sessions"):  # keep it short: counts only

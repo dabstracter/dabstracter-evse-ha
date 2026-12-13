@@ -1,4 +1,4 @@
-"""Constants for the DABSTRACTER EVSE integration."""
+"""Constants for the DABSTRACTER integration (EVSE charger and P1 meter)."""
 
 from __future__ import annotations
 
@@ -8,6 +8,13 @@ from typing import Final
 DOMAIN: Final = "dabstracter"
 MANUFACTURER: Final = "DABSTRACTER"
 MODEL: Final = "EVSE wallbox"
+P1_MODEL: Final = "P1 meter"
+
+# Device kind of a config entry; entries made before 0.4.0 have no key and are chargers.
+CONF_DEVICE_TYPE: Final = "device_type"
+DEVICE_EVSE: Final = "evse"
+DEVICE_P1: Final = "p1"
+P1_USERNAMES: Final = ("user", "admin")
 
 CONF_TOKEN: Final = "token"  # X-Display-Token (user role, limited endpoints)
 CONF_USERNAME: Final = "username"
@@ -26,6 +33,11 @@ REQUEST_TIMEOUT: Final = 8
 # Consecutive failed polls (no answer / timeout) answered with the last data before the
 # entities go unavailable: one lost request on a busy Wi-Fi is not an outage.
 FAIL_TOLERANCE: Final = 2
+
+# P1 meter: /api/v1/data (HomeWizard API, ~1 kB, no login) every 5 s, /api/status (PV, battery,
+# power factor; login when a user password is set) every 15 s.
+P1_SCAN_INTERVAL: Final = timedelta(seconds=5)
+P1_STATUS_INTERVAL: Final = timedelta(seconds=15)
 
 # options flow (seconds)
 CONF_SCAN_INTERVAL: Final = "scan_interval"

@@ -1,4 +1,4 @@
-"""The DABSTRACTER EVSE integration (local HTTP API, no cloud, no MQTT)."""
+"""The DABSTRACTER integration: EVSE charger and P1 meter (local HTTP API, no cloud, no MQTT)."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.typing import ConfigType
 
-from .api import DabstracterApi
+from .api import DabstracterApi, P1Api
 from .const import (
     ATTR_CANCEL,
     ATTR_CLEAR,
@@ -24,14 +24,17 @@ from .const import (
     ATTR_TIME,
     ATTR_TYPE,
     ATTR_VALUE,
+    CONF_DEVICE_TYPE,
     CONF_PASSWORD,
     CONF_TOKEN,
     CONF_USERNAME,
+    DEVICE_P1,
     DOMAIN,
     SERVICE_SET_LIMIT,
     SERVICE_SET_PLAN,
 )
 from .coordinator import DabstracterConfigEntry, DabstracterCoordinator
+from .p1_coordinator import P1Coordinator
 from .helpers import run_api
 from .mqtt_check import async_track_mqtt_duplicate
 from .session import new_session
@@ -46,6 +49,12 @@ PLATFORMS: list[Platform] = [
     Platform.SENSOR,
     Platform.TIME,
 ]
+# the P1 meter is read only
+P1_PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.SENSOR]
+
+
+def _platforms(entry: DabstracterConfigEntry) -> list[Platform]:
+    return P1_PLATFORMS if entry.data.get(CONF_DEVICE_TYPE) == DEVICE_P1 else PLATFORMS
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -114,7 +123,7 @@ def _register_websocket(hass: HomeAssistant) -> None:
         device = dr.async_get(hass).async_get(msg["device_id"])
         for entry in hass.config_entries.async_loaded_entries(DOMAIN):
             if device and entry.entry_id in _device_entry_ids(device):
-                coord: DabstracterCoordinator = entry.runtime_data
+                coord: DabstracterCoordinator | P1Coordinator = entry.runtime_data
                 connection.send_result(
                     msg["id"],
                     {
@@ -177,8 +186,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 def _coordinator_for_call(hass: HomeAssistant, call: ServiceCall) -> DabstracterCoordinator:
+    # chargers only: the P1 meter takes no commands
     entries: list[DabstracterConfigEntry] = [
-        e for e in hass.config_entries.async_loaded_entries(DOMAIN)
+        e
+        for e in hass.config_entries.async_loaded_entries(DOMAIN)
+        if isinstance(e.runtime_data, DabstracterCoordinator)
     ]
     device_id = call.data.get(ATTR_DEVICE_ID)
     if device_id:
@@ -194,8 +206,10 @@ def _coordinator_for_call(hass: HomeAssistant, call: ServiceCall) -> Dabstracter
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: DabstracterConfigEntry) -> bool:
-    """Set up a charger from a config entry."""
+    """Set up a charger or a P1 meter from a config entry."""
     session = new_session(hass)  # own session: the login cookie stays with this entry
+    if entry.data.get(CONF_DEVICE_TYPE) == DEVICE_P1:
+        return await _async_setup_p1(hass, entry, session)
     api = DabstracterApi(
         session,
         entry.data[CONF_HOST],
@@ -217,6 +231,27 @@ async def async_setup_entry(hass: HomeAssistant, entry: DabstracterConfigEntry) 
     return True
 
 
+async def _async_setup_p1(hass: HomeAssistant, entry: DabstracterConfigEntry, session: Any) -> bool:
+    """P1 meter: sensors only."""
+    api = P1Api(
+        session,
+        entry.data[CONF_HOST],
+        username=entry.data.get(CONF_USERNAME),
+        password=entry.data.get(CONF_PASSWORD),
+    )
+    coordinator = P1Coordinator(hass, entry, api)
+    try:
+        await coordinator.async_config_entry_first_refresh()
+    except BaseException:
+        await session.close()
+        raise
+    entry.async_on_unload(session.close)
+    entry.runtime_data = coordinator
+    await hass.config_entries.async_forward_entry_setups(entry, P1_PLATFORMS)
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
+    return True
+
+
 async def _async_options_updated(hass: HomeAssistant, entry: DabstracterConfigEntry) -> None:
     """New poll intervals: reload."""
     await hass.config_entries.async_reload(entry.entry_id)
@@ -224,4 +259,4 @@ async def _async_options_updated(hass: HomeAssistant, entry: DabstracterConfigEn
 
 async def async_unload_entry(hass: HomeAssistant, entry: DabstracterConfigEntry) -> bool:
     """Unload a config entry."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    return await hass.config_entries.async_unload_platforms(entry, _platforms(entry))

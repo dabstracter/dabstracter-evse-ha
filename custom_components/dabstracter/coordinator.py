@@ -14,6 +14,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import DabstracterApi, DabstracterAuthError, DabstracterConnectionError, DabstracterError
+from .p1_coordinator import P1Coordinator
 from .const import (
     CONF_ENERGY_INTERVAL,
     CONF_SCAN_INTERVAL,
@@ -27,7 +28,8 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
-type DabstracterConfigEntry = ConfigEntry[DabstracterCoordinator]
+# runtime_data: DabstracterCoordinator for a charger, P1Coordinator for a P1 meter
+type DabstracterConfigEntry = ConfigEntry[DabstracterCoordinator | P1Coordinator]
 
 
 @dataclass

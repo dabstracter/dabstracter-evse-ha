@@ -1,5 +1,21 @@
 # Változásnapló
 
+## 0.4.0 – P1 mérő (2026-12-13)
+
+- **DABSTRACTER P1 mérő** felvétele, töltő nélkül is: *Integráció hozzáadása → DABSTRACTER → P1 mérő*, vagy a
+  felfedezett mérő elfogadása (`_hwenergy._tcp`; a valódi HomeWizard dongle-t az integráció nem veszi fel, a
+  `/api/diag` alapján különbözteti meg). Helyi HTTP (`/api/v1/data` 5 s-onként, `/api/status` 15 s-onként),
+  jelszó csak akkor kell, ha a mérőn user jelszó van. Egyedi azonosító: `p1-<MAC>`, mint a portálon.
+- **Érzékelők:** hálózati teljesítmény (negatív = betáplálás), fázisonkénti teljesítmény / áram / feszültség,
+  frekvencia, vételezett / betáplált kWh (Energia panelhez), tarifa, gáz, napelem, ház, házi akku (W és %),
+  teljesítménytényező, meddő teljesítmény, okosmérő-adat állapot, Wi-Fi. Csak az jön létre, amihez a mérő adatot
+  küld (egyfázisú mérőnél nincs L2 / L3); ami később jelenik meg (pl. inverter), az akkor kerül fel.
+- **P1 kártya** (`custom:dabstracter-p1-card`) a töltőkártyával egy fájlban: vételezés / betáplálás, napelem · ház ·
+  akku, fázisok, összesítők, „utoljára frissítve”.
+- A töltőkártya automatikus eszközválasztása csak töltőt választ (P1 mérőt nem); a `set_limit` / `set_plan`
+  szolgáltatás eszköz megadása nélkül is a töltőt találja meg, ha mellette P1 mérő is van.
+- Az integráció neve a Home Assistantban: **DABSTRACTER** (töltő és P1 mérő). A diagnosztikából a MAC-cím és a gépnév is ki van takarva.
+
 ## 0.3.4 – Egy kimaradt lekérdezés nem tesz elérhetetlenné (2026-12-11)
 
 - **Hibatűrés:** ha a töltő egy-két lekérdezésre (5 s-onként) nem válaszol időben – például terhelt Wi-Fi-n elveszett

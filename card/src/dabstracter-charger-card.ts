@@ -4,8 +4,9 @@
 // total kWh, energy flow as bar or diagram, and a "last update" footer. Entities are found by
 // device + translation_key of the dabstracter integration; each one can be overridden in the editor.
 import { LitElement, html, svg, css, nothing, type PropertyValues, type TemplateResult } from "lit";
+import "./dabstracter-p1-card";  // the P1 meter card ships in the same file
 
-const VERSION = "0.3.4";
+const VERSION = "0.4.0";
 
 type HassEntity = { entity_id: string; state: string; attributes: Record<string, any> };
 type EntReg = { entity_id: string; device_id?: string; platform?: string; translation_key?: string };
@@ -141,7 +142,8 @@ export function resolveEntities(hass: Hass, cfg: CardConfig): Partial<Record<Rol
 }
 
 function firstDevice(hass: Hass): string | undefined {
-  const e = Object.values(hass.entities || {}).find((x) => x.platform === "dabstracter" && x.device_id);
+  // a charger: P1 meters of the same integration have no ev_status sensor
+  const e = Object.values(hass.entities || {}).find((x) => x.platform === "dabstracter" && x.device_id && x.translation_key === "ev_status");
   return e?.device_id;
 }
 

@@ -1,6 +1,6 @@
 # DABSTRACTER EVSE – Home Assistant integration + charger card
 
-Native Home Assistant integration for the DABSTRACTER EVSE wallbox. It talks to the charger over the
+Native Home Assistant integration for the DABSTRACTER EVSE wallbox and the DABSTRACTER P1 meter. It talks to the charger over the
 **local Wi-Fi HTTP API** — no MQTT, no cloud, works offline. The package includes a phone-first Lovelace
 card (`dabstracter-charger-card`) that the integration loads automatically.
 
@@ -8,9 +8,10 @@ card (`dabstracter-charger-card`) that the integration loads automatically.
 
 | | |
 |---|---|
-| Version | 0.3.4 ([changelog](CHANGELOG.md)) |
+| Version | 0.4.0 ([changelog](CHANGELOG.md)) |
 | Home Assistant | 2025.1 or newer (logo display needs 2026.x) |
 | Charger firmware | 2.8.76 or newer (`/api/mini`) |
+| P1 meter firmware | 0.5.65 or newer |
 | Connection | local HTTP polling (`local_polling`) |
 | License | [MIT](LICENSE) |
 
@@ -18,7 +19,7 @@ card (`dabstracter-charger-card`) that the integration loads automatically.
 
 - [MQTT or this integration?](#mqtt-or-this-integration-pick-one)
 - [Installation](#installation) · [Setup](#setup) · [Entities](#entities) · [Services](#services)
-- [Charger card](#charger-card) · [Troubleshooting](#troubleshooting) · [How it works](#how-it-works)
+- [P1 meter](#p1-meter) · [Charger card](#charger-card) · [Troubleshooting](#troubleshooting) · [How it works](#how-it-works)
 
 ## MQTT or this integration? Pick one
 
@@ -191,6 +192,46 @@ actions:
       entity_id: select.dabstracter_devse_uzemmod
     data:
       option: pv_eco
+```
+
+## P1 meter
+
+The integration also adds the **DABSTRACTER P1 meter** (firmware 0.5.65 or newer, ESP32-C3 or -C6),
+with or without a charger. It reads the meter over the local network, like the charger: no cloud,
+no MQTT. The meter takes no commands, so it has sensors only.
+
+**Add it:** *Settings → Devices & services → Add integration → DABSTRACTER → P1 meter*, or accept the
+discovered meter (it announces itself as `_hwenergy._tcp`). Leave the password empty unless a *user*
+password is set on the meter. Then the grid values still work, but solar, battery and power factor need
+the password.
+
+The meter speaks the HomeWizard API, so Home Assistant's HomeWizard integration may offer it too.
+Use one of them, not both: ignore the HomeWizard offer. A real HomeWizard dongle is not taken by this
+integration.
+
+| Entity | Notes |
+|---|---|
+| Grid power | W, negative = export |
+| Power / current / voltage L1–L3 | only the phases the meter sends |
+| Frequency, active tariff, gas | when the meter sends them |
+| Energy import / export | kWh, for the Energy dashboard; per-tariff counters disabled by default |
+| Solar power, house power | when an inverter is set up on the meter |
+| Home battery power, battery | W (+ discharging, − charging) and %, when the inverter reports a battery |
+| Power factor, reactive power | when the meter sends them (reactive power disabled by default) |
+| Smart meter data | diagnostic: off when no telegram came for 15 s |
+| Wi-Fi strength / signal | diagnostic |
+
+Options: live values every 5 s (`/api/v1/data`), solar / battery / power factor every 15 s (`/api/status`).
+
+**Card:** *Add card* → **DABSTRACTER P1 meter** (`custom:dabstracter-p1-card`): grid import / export,
+solar · house · battery tiles, the phases and the import / export totals.
+
+```yaml
+type: custom:dabstracter-p1-card
+device_id: <P1 meter device id>   # optional if you have only one P1 meter
+title: House                       # optional
+show_phases: true
+show_totals: true
 ```
 
 ## Charger card

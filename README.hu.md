@@ -8,9 +8,10 @@ telefonra tervezett Lovelace kártya is (`dabstracter-charger-card`), amit az in
 
 | | |
 |---|---|
-| Verzió | 0.3.4 ([változásnapló](CHANGELOG.md)) |
+| Verzió | 0.4.0 ([változásnapló](CHANGELOG.md)) |
 | Home Assistant | 2025.1 vagy újabb (a logó megjelenítéséhez 2026.x) |
 | Töltő firmware | 2.8.76 vagy újabb (`/api/mini`) |
+| P1 mérő firmware | 0.5.65 vagy újabb |
 | Kapcsolat | helyi HTTP, lekérdezéses (`local_polling`) |
 | Licenc | [MIT](LICENSE) |
 
@@ -18,7 +19,7 @@ telefonra tervezett Lovelace kártya is (`dabstracter-charger-card`), amit az in
 
 - [MQTT vagy integráció?](#mqtt-vagy-integráció-válassz-egyet)
 - [Telepítés](#telepítés) · [Beállítás](#beállítás) · [Entitások](#entitások) · [Szolgáltatások](#szolgáltatások)
-- [Töltőkártya](#töltőkártya) · [Hibaelhárítás](#hibaelhárítás) · [Hogyan működik](#hogyan-működik)
+- [P1 mérő](#p1-mérő) · [Töltőkártya](#töltőkártya) · [Hibaelhárítás](#hibaelhárítás) · [Hogyan működik](#hogyan-működik)
 
 ## MQTT vagy integráció? Válassz egyet!
 
@@ -194,6 +195,46 @@ actions:
       entity_id: select.dabstracter_devse_uzemmod
     data:
       option: pv_eco
+```
+
+## P1 mérő
+
+Az integráció a **DABSTRACTER P1 mérőt** is felveszi (0.5.65-ös vagy újabb firmware, ESP32-C3 vagy -C6),
+töltővel vagy anélkül. A töltőhöz hasonlóan a helyi hálózaton olvassa: nincs felhő, nincs MQTT. A mérő
+parancsot nem fogad, ezért csak érzékelői vannak.
+
+**Felvétel:** *Beállítások → Eszközök és szolgáltatások → Integráció hozzáadása → DABSTRACTER → P1 mérő*,
+vagy fogadd el a felfedezett mérőt (`_hwenergy._tcp`-ként hirdeti magát). A jelszót hagyd üresen, hacsak
+nincs *user* jelszó beállítva a mérőn. Ilyenkor a hálózati értékek jelszó nélkül is mennek, de a napelemhez,
+az akkuhoz és a teljesítménytényezőhöz a jelszó kell.
+
+A mérő HomeWizard API-t beszél, ezért a Home Assistant HomeWizard-integrációja is felajánlhatja. A kettő közül
+csak az egyiket használd: a HomeWizard ajánlatát hagyd figyelmen kívül. Valódi HomeWizard dongle-t ez az
+integráció nem vesz fel.
+
+| Entitás | Megjegyzés |
+|---|---|
+| Hálózati teljesítmény | W, negatív = betáplálás |
+| Teljesítmény / áram / feszültség L1–L3 | csak a mérő által küldött fázisok |
+| Frekvencia, aktív tarifa, gáz | ha a mérő küldi |
+| Vételezett / betáplált energia | kWh, az Energia panelhez; a tarifánkénti számlálók alapból kikapcsolva |
+| Napelem, ház teljesítménye | ha a mérőn inverter van beállítva |
+| Házi akku teljesítménye, akku | W (+ kisütés, − töltés) és %, ha az inverter akkut jelent |
+| Teljesítménytényező, meddő teljesítmény | ha a mérő küldi (a meddő alapból kikapcsolva) |
+| Okosmérő adat | diagnosztika: kikapcsol, ha 15 s-ig nem jött adatcsomag |
+| Wi-Fi erősség / jelerősség | diagnosztika |
+
+Beállítások: élő értékek 5 s-onként (`/api/v1/data`), napelem / akku / teljesítménytényező 15 s-onként (`/api/status`).
+
+**Kártya:** *Kártya hozzáadása* → **DABSTRACTER P1 meter** (`custom:dabstracter-p1-card`): vételezés / betáplálás,
+napelem · ház · akku csempék, a fázisok és a vételezett / betáplált összesen.
+
+```yaml
+type: custom:dabstracter-p1-card
+device_id: <P1 mérő eszköz-azonosító>   # elhagyható, ha egy P1 mérőd van
+title: Ház                               # elhagyható
+show_phases: true
+show_totals: true
 ```
 
 ## Töltőkártya

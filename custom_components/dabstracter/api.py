@@ -59,6 +59,8 @@ def normalize_host(host: str) -> str:
 class DabstracterApi:
     """Client for one charger."""
 
+    cookie_name = COOKIE_NAME
+
     def __init__(
         self,
         session: aiohttp.ClientSession,
@@ -106,7 +108,7 @@ class DabstracterApi:
         if method == "POST":
             headers.update(CSRF_HEADER)
         if use_session and self._sid:
-            headers["Cookie"] = f"{COOKIE_NAME}={self._sid}"
+            headers["Cookie"] = f"{self.cookie_name}={self._sid}"
         elif self._token:
             headers["X-Display-Token"] = self._token
         try:
@@ -147,8 +149,8 @@ class DabstracterApi:
                 jar.load(raw)
             except CookieError:
                 continue
-            if COOKIE_NAME in jar:
-                sid = jar[COOKIE_NAME].value
+            if self.cookie_name in jar:
+                sid = jar[self.cookie_name].value
         if not sid:
             raise DabstracterConnectionError("login: no session cookie in the answer")
         self._sid = sid
@@ -232,3 +234,62 @@ async def probe(session: aiohttp.ClientSession, host: str) -> bool:
     if status == 401:
         return data.get("login") is True
     return status == 200 and "firmware" in (data.get("health") or {}) and "dlm" in data
+
+
+# ---------------------------------------------------------------------- P1 meter
+P1_COOKIE_NAME = "p1s"
+
+
+class P1Api(DabstracterApi):
+    """Client for one DABSTRACTER P1 meter (dabstracter-p1meter firmware).
+
+    * /api, /api/v1/data, /api/diag: HomeWizard Local API v1 and diagnostics, no login.
+    * /api/status: open when the meter has no user password; otherwise a ``p1s`` session
+      cookie from POST /api/login ("user" or "admin"). The meter takes no commands.
+    """
+
+    cookie_name = P1_COOKIE_NAME
+
+    def __init__(
+        self,
+        session: aiohttp.ClientSession,
+        host: str,
+        *,
+        username: str | None = None,
+        password: str | None = None,
+    ) -> None:
+        """Init (no display token on the P1 meter)."""
+        super().__init__(session, host, username=username, password=password)
+
+    async def get_data(self) -> dict[str, Any]:
+        """Latest measurement (HomeWizard /api/v1/data)."""
+        return await self.request("GET", "/api/v1/data")
+
+    async def get_diag(self) -> dict[str, Any]:
+        """Diagnostics: firmware, serial, MAC, board (no secrets)."""
+        return await self.request("GET", "/api/diag")
+
+
+async def probe_p1(session: aiohttp.ClientSession, host: str) -> dict[str, Any] | None:
+    """The /api/diag answer when ``host`` is a DABSTRACTER P1 meter, else None.
+
+    A real HomeWizard P1 dongle answers /api the same way, but has no /api/diag.
+    """
+    api = P1Api(session, host)
+    try:
+        status, text, _ = await api._raw("GET", "/api", use_session=False)  # noqa: SLF001
+        root = json.loads(text) if status == 200 else None
+        if not isinstance(root, dict) or root.get("product_type") != "HWE-P1":
+            return None
+        status, text, _ = await api._raw("GET", "/api/diag", use_session=False)  # noqa: SLF001
+        diag = json.loads(text) if status == 200 else None
+    except (DabstracterConnectionError, ValueError):
+        return None
+    if not isinstance(diag, dict) or not diag.get("mac") or "fw" not in diag or "p1" not in diag:
+        return None
+    return diag
+
+
+def p1_unique_id(mac: str) -> str:
+    """Same id as the DABSTRACTER portal uses: p1-<12 lowercase hex digits>."""
+    return "p1-" + "".join(c for c in mac.lower() if c in "0123456789abcdef")

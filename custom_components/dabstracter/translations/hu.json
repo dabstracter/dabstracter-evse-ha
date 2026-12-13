@@ -3,6 +3,14 @@
     "flow_title": "{name}",
     "step": {
       "user": {
+        "title": "DABSTRACTER eszköz hozzáadása",
+        "description": "Mit szeretnél hozzáadni?",
+        "menu_options": {
+          "evse": "EVSE töltő",
+          "p1": "P1 mérő"
+        }
+      },
+      "evse": {
         "title": "DABSTRACTER EVSE",
         "description": "Csatlakozás a töltőhöz a helyi hálózaton. Add meg a kijelző-tokent (Config → Kijelző), egy user/admin jelszót, vagy mindkettőt. A töltési limithez és a célidős töltéshez jelszó kell.",
         "data": {
@@ -43,6 +51,49 @@
           "username": "Felhasználó",
           "password": "Jelszó"
         }
+      },
+      "p1": {
+        "title": "DABSTRACTER P1 mérő",
+        "description": "Csatlakozás a P1 mérőhöz a helyi hálózaton. A hálózati értékekhez nem kell jelszó. A mérő user (vagy admin) jelszavát csak akkor add meg, ha a mérőn be van állítva: ilyenkor a napelem, az akku és a teljesítménytényező csak vele olvasható.",
+        "data": {
+          "host": "Gépnév vagy IP-cím",
+          "username": "Felhasználó",
+          "password": "Jelszó"
+        },
+        "data_description": {
+          "host": "Például dp1meter.local vagy 192.168.1.60",
+          "password": "Hagyd üresen, ha a mérőn nincs user jelszó"
+        }
+      },
+      "p1_confirm": {
+        "title": "DABSTRACTER P1 mérőt találtam",
+        "description": "{name} P1 mérő a(z) {host} címen. Jelszót csak akkor adj meg, ha a mérőn be van állítva.",
+        "data": {
+          "username": "Felhasználó",
+          "password": "Jelszó"
+        },
+        "data_description": {
+          "password": "Hagyd üresen, ha a mérőn nincs user jelszó"
+        }
+      },
+      "p1_reauth": {
+        "title": "P1 mérő jelszava",
+        "description": "A(z) {host} címen lévő P1 mérő jelszava már nem jó.",
+        "data": {
+          "username": "Felhasználó",
+          "password": "Jelszó"
+        }
+      },
+      "p1_reconfigure": {
+        "title": "P1 mérő módosítása",
+        "data": {
+          "host": "Gépnév vagy IP-cím",
+          "username": "Felhasználó",
+          "password": "Jelszó"
+        },
+        "data_description": {
+          "password": "Hagyd üresen, ha a mérőn nincs user jelszó"
+        }
       }
     },
     "error": {
@@ -50,7 +101,8 @@
       "invalid_auth": "Hibás token vagy jelszó (vagy a bejelentkezés 30 mp-re zárolva).",
       "not_dabstracter": "Ez az eszköz nem DABSTRACTER EVSE-nek tűnik.",
       "role_too_low": "Ezzel csak megtekinteni lehet. Használd a kijelző-tokent vagy a user / admin jelszót.",
-      "unknown": "Váratlan hiba."
+      "unknown": "Váratlan hiba.",
+      "not_p1": "Ez nem DABSTRACTER P1 mérő (0.5.65-ös vagy újabb firmware). HomeWizard P1 dongle-t a HomeWizard-integrációval lehet felvenni."
     },
     "abort": {
       "already_configured": "Ez a töltő már be van állítva.",
@@ -78,6 +130,12 @@
         "kwh": "kWh",
         "km": "km",
         "soc": "Akku %"
+      }
+    },
+    "p1_username": {
+      "options": {
+        "user": "user",
+        "admin": "admin"
       }
     }
   },
@@ -158,6 +216,51 @@
       },
       "session_cost": {
         "name": "Munkamenet költség"
+      },
+      "power_phase": {
+        "name": "Teljesítmény {phase}"
+      },
+      "voltage_phase": {
+        "name": "Feszültség {phase}"
+      },
+      "current_phase": {
+        "name": "Áram {phase}"
+      },
+      "frequency": {
+        "name": "Frekvencia"
+      },
+      "energy_import": {
+        "name": "Vételezett energia"
+      },
+      "energy_export": {
+        "name": "Betáplált energia"
+      },
+      "energy_import_t1": {
+        "name": "Vételezett energia, 1. tarifa"
+      },
+      "energy_import_t2": {
+        "name": "Vételezett energia, 2. tarifa"
+      },
+      "energy_export_t1": {
+        "name": "Betáplált energia, 1. tarifa"
+      },
+      "energy_export_t2": {
+        "name": "Betáplált energia, 2. tarifa"
+      },
+      "tariff": {
+        "name": "Aktív tarifa"
+      },
+      "gas": {
+        "name": "Gáz"
+      },
+      "power_factor": {
+        "name": "Teljesítménytényező"
+      },
+      "reactive_power": {
+        "name": "Meddő teljesítmény"
+      },
+      "wifi_strength": {
+        "name": "Wi-Fi erősség"
       }
     },
     "binary_sensor": {
@@ -175,6 +278,9 @@
       },
       "fail_safe": {
         "name": "Fail-safe / biztonsági leállás"
+      },
+      "meter_ok": {
+        "name": "Okosmérő adat"
       }
     },
     "select": {
@@ -327,6 +433,14 @@
         },
         "data_description": {
           "energy_interval": "2.8.110-es vagy újabb firmware-rel a mai / havi kWh az élő értékekkel jön, ilyenkor ezt ötször ritkábban kéri."
+        }
+      },
+      "p1": {
+        "title": "Lekérdezés",
+        "description": "Milyen gyakran kérdezze a Home Assistant a P1 mérőt.",
+        "data": {
+          "scan_interval": "Élő értékek (/api/v1/data)",
+          "status_interval": "Napelem, akku, teljesítménytényező (/api/status)"
         }
       }
     }

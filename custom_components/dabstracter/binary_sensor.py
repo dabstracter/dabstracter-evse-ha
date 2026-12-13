@@ -17,6 +17,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .const import CHARGING_STATES, CONNECTED_STATES
 from .coordinator import DabstracterConfigEntry, DabstracterData
 from .entity import DabstracterEntity
+from .p1_coordinator import P1Coordinator
+from .p1_sensor import P1MeterOk
 
 PARALLEL_UPDATES = 0
 
@@ -73,6 +75,9 @@ async def async_setup_entry(
 ) -> None:
     """Add binary sensors."""
     coordinator = entry.runtime_data
+    if isinstance(coordinator, P1Coordinator):
+        async_add_entities([P1MeterOk(coordinator)])
+        return
     async_add_entities(DabBinarySensor(coordinator, desc) for desc in BINARY_SENSORS)
 
 
