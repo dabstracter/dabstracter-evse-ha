@@ -6,7 +6,7 @@
 import { LitElement, html, svg, css, nothing, type PropertyValues, type TemplateResult } from "lit";
 import "./dabstracter-p1-card";  // the P1 meter card ships in the same file
 
-const VERSION = "0.4.0";
+const VERSION = "0.4.1";
 
 type HassEntity = { entity_id: string; state: string; attributes: Record<string, any> };
 type EntReg = { entity_id: string; device_id?: string; platform?: string; translation_key?: string };

@@ -261,6 +261,24 @@
       },
       "wifi_strength": {
         "name": "Wi-Fi erősség"
+      },
+      "import_today": {
+        "name": "Mai vételezés"
+      },
+      "import_month": {
+        "name": "Havi vételezés"
+      },
+      "export_today": {
+        "name": "Mai betáplálás"
+      },
+      "export_month": {
+        "name": "Havi betáplálás"
+      },
+      "cost_today": {
+        "name": "Mai költség"
+      },
+      "cost_month": {
+        "name": "Havi költség"
       }
     },
     "binary_sensor": {
@@ -440,7 +458,8 @@
         "description": "Milyen gyakran kérdezze a Home Assistant a P1 mérőt.",
         "data": {
           "scan_interval": "Élő értékek (/api/v1/data)",
-          "status_interval": "Napelem, akku, teljesítménytényező (/api/status)"
+          "status_interval": "Napelem, akku, teljesítménytényező (/api/status)",
+          "energy_interval": "Mai / havi kWh és költség (/api/energy)"
         }
       }
     }

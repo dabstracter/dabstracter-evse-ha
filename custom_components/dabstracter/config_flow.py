@@ -51,6 +51,7 @@ from .const import (
     DEVICE_P1,
     DOMAIN,
     ENERGY_INTERVAL,
+    P1_ENERGY_INTERVAL,
     P1_SCAN_INTERVAL,
     P1_STATUS_INTERVAL,
     P1_USERNAMES,
@@ -429,6 +430,7 @@ class DabstracterOptionsFlow(OptionsFlow):
                 {
                     vol.Required(CONF_SCAN_INTERVAL, default=opts.get(CONF_SCAN_INTERVAL, P1_SCAN_INTERVAL.seconds)): _seconds(2, 60, 1),
                     vol.Required(CONF_STATUS_INTERVAL, default=opts.get(CONF_STATUS_INTERVAL, P1_STATUS_INTERVAL.seconds)): _seconds(5, 600, 5),
+                    vol.Required(CONF_ENERGY_INTERVAL, default=opts.get(CONF_ENERGY_INTERVAL, P1_ENERGY_INTERVAL.seconds)): _seconds(30, 3600, 30),
                 }
             ),
         )

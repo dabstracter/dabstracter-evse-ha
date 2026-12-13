@@ -45,6 +45,8 @@ async def async_get_config_entry_diagnostics(
             "data": async_redact_data(p1.data, TO_REDACT),
             "status": async_redact_data(p1.status, TO_REDACT),
             "diag": async_redact_data(p1.diag, TO_REDACT),
+            "energy": {k: (f"{len(v)} records" if isinstance(v, list) else v) for k, v in p1.energy.items()},
+            "export_base": p1.export_base,
         }
     data = coordinator.data
     energy = dict(data.energy)

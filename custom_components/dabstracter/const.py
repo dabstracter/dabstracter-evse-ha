@@ -38,6 +38,7 @@ FAIL_TOLERANCE: Final = 2
 # power factor; login when a user password is set) every 15 s.
 P1_SCAN_INTERVAL: Final = timedelta(seconds=5)
 P1_STATUS_INTERVAL: Final = timedelta(seconds=15)
+P1_ENERGY_INTERVAL: Final = timedelta(seconds=60)
 
 # options flow (seconds)
 CONF_SCAN_INTERVAL: Final = "scan_interval"

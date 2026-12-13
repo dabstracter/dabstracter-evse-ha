@@ -8,7 +8,7 @@ telefonra tervezett Lovelace kártya is (`dabstracter-charger-card`), amit az in
 
 | | |
 |---|---|
-| Verzió | 0.4.0 ([változásnapló](CHANGELOG.md)) |
+| Verzió | 0.4.1 ([változásnapló](CHANGELOG.md)) |
 | Home Assistant | 2025.1 vagy újabb (a logó megjelenítéséhez 2026.x) |
 | Töltő firmware | 2.8.76 vagy újabb (`/api/mini`) |
 | P1 mérő firmware | 0.5.65 vagy újabb |
@@ -218,23 +218,31 @@ integráció nem vesz fel.
 | Teljesítmény / áram / feszültség L1–L3 | csak a mérő által küldött fázisok |
 | Frekvencia, aktív tarifa, gáz | ha a mérő küldi |
 | Vételezett / betáplált energia | kWh, az Energia panelhez; a tarifánkénti számlálók alapból kikapcsolva |
+| Mai / havi vételezés és betáplálás | kWh; a betáplálást a mérő számlálójából számolja (*partial*, ha a nap vagy a hónap úgy kezdődött, hogy a Home Assistant nem futott) |
+| Mai / havi költség, áramár | Ft, ha a mérőn be van kapcsolva a költségszámítás |
 | Napelem, ház teljesítménye | ha a mérőn inverter van beállítva |
 | Házi akku teljesítménye, akku | W (+ kisütés, − töltés) és %, ha az inverter akkut jelent |
 | Teljesítménytényező, meddő teljesítmény | ha a mérő küldi (a meddő alapból kikapcsolva) |
 | Okosmérő adat | diagnosztika: kikapcsol, ha 15 s-ig nem jött adatcsomag |
 | Wi-Fi erősség / jelerősség | diagnosztika |
 
-Beállítások: élő értékek 5 s-onként (`/api/v1/data`), napelem / akku / teljesítménytényező 15 s-onként (`/api/status`).
+Beállítások: élő értékek 5 s-onként (`/api/v1/data`), napelem / akku / teljesítménytényező 15 s-onként (`/api/status`), mai / havi értékek és költség 60 s-onként (`/api/energy`).
 
-**Kártya:** *Kártya hozzáadása* → **DABSTRACTER P1 meter** (`custom:dabstracter-p1-card`): vételezés / betáplálás,
-napelem · ház · akku csempék, a fázisok és a vételezett / betáplált összesen.
+**Kártya:** *Kártya hozzáadása* → **DABSTRACTER P1 meter** (`custom:dabstracter-p1-card`). Telefonra készült:
+a pillanatnyi vételezés / betáplálás mindig felül van, minden más rész megjeleníthető, a **Részletek** alá tehető
+vagy elrejthető, a vizuális szerkesztőben vagy YAML-ben (`show` | `details` | `hide`):
 
 ```yaml
 type: custom:dabstracter-p1-card
 device_id: <P1 mérő eszköz-azonosító>   # elhagyható, ha egy P1 mérőd van
 title: Ház                               # elhagyható
-show_phases: true
-show_totals: true
+sources: show                            # napelem · ház · akku
+today: show                              # mai vételezés, betáplálás, költség
+month: show                              # ugyanez a hónapra
+price: details                           # áramár és kedvezményes sáv
+phases: details                          # L1–L3 (áram, ha a mérő nem küld fázisonkénti teljesítményt)
+totals: hide                             # mérőállások
+show_cost: true
 ```
 
 ## Töltőkártya

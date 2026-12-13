@@ -8,7 +8,7 @@ card (`dabstracter-charger-card`) that the integration loads automatically.
 
 | | |
 |---|---|
-| Version | 0.4.0 ([changelog](CHANGELOG.md)) |
+| Version | 0.4.1 ([changelog](CHANGELOG.md)) |
 | Home Assistant | 2025.1 or newer (logo display needs 2026.x) |
 | Charger firmware | 2.8.76 or newer (`/api/mini`) |
 | P1 meter firmware | 0.5.65 or newer |
@@ -215,23 +215,31 @@ integration.
 | Power / current / voltage L1–L3 | only the phases the meter sends |
 | Frequency, active tariff, gas | when the meter sends them |
 | Energy import / export | kWh, for the Energy dashboard; per-tariff counters disabled by default |
+| Import / export today and this month | kWh; export is counted from the meter's counter (marked *partial* when the day or month began while Home Assistant was not running) |
+| Cost today / this month, electricity price | HUF, when cost tracking is on in the meter |
 | Solar power, house power | when an inverter is set up on the meter |
 | Home battery power, battery | W (+ discharging, − charging) and %, when the inverter reports a battery |
 | Power factor, reactive power | when the meter sends them (reactive power disabled by default) |
 | Smart meter data | diagnostic: off when no telegram came for 15 s |
 | Wi-Fi strength / signal | diagnostic |
 
-Options: live values every 5 s (`/api/v1/data`), solar / battery / power factor every 15 s (`/api/status`).
+Options: live values every 5 s (`/api/v1/data`), solar / battery / power factor every 15 s (`/api/status`), today / month and cost every 60 s (`/api/energy`).
 
-**Card:** *Add card* → **DABSTRACTER P1 meter** (`custom:dabstracter-p1-card`): grid import / export,
-solar · house · battery tiles, the phases and the import / export totals.
+**Card:** *Add card* → **DABSTRACTER P1 meter** (`custom:dabstracter-p1-card`). Made for phones: the grid
+power (import / export) is always on top; every other part can be shown, moved under the **Details** fold
+or hidden, in the visual editor or in YAML (`show` | `details` | `hide`):
 
 ```yaml
 type: custom:dabstracter-p1-card
 device_id: <P1 meter device id>   # optional if you have only one P1 meter
 title: House                       # optional
-show_phases: true
-show_totals: true
+sources: show                      # solar · house · battery
+today: show                        # import, export, cost today
+month: show                        # the same for this month
+price: details                     # electricity price and discount band
+phases: details                    # L1–L3 (current when the meter sends no per-phase power)
+totals: hide                       # lifetime meter readings
+show_cost: true
 ```
 
 ## Charger card

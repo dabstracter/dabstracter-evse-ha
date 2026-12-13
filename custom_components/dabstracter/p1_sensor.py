@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from homeassistant.components.binary_sensor import (
@@ -30,6 +31,7 @@ from homeassistant.const import (
     UnitOfVolume,
 )
 from homeassistant.core import callback
+from homeassistant.util import dt as dt_util
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .entity import P1Entity
@@ -44,6 +46,9 @@ class P1SensorDescription(SensorEntityDescription):
     # created once this is true (a single-phase meter has no L2 / L3, PV needs an inverter)
     exists_fn: Callable[[P1Data], bool] = lambda d: True
     placeholders: dict[str, str] | None = None
+    # "day" / "month": the value restarts at local midnight / on the 1st (cost: state_class total + last_reset)
+    period: str | None = None
+    attrs_fn: Callable[[P1Data], dict[str, Any] | None] | None = None
 
 
 def _data(key: str, **kwargs: Any) -> dict[str, Any]:
@@ -223,6 +228,61 @@ P1_SENSORS: tuple[P1SensorDescription, ...] = (
         value_fn=lambda d: _num(d.status_path("quality", "qVar")),
         exists_fn=lambda d: d.status_path("quality", "qVar") is not None,
     ),
+    # ---- today / this month (/api/energy; export from the counter)
+    *(
+        P1SensorDescription(
+            key=f"import_{name}",
+            translation_key=f"import_{name}",
+            native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+            device_class=SensorDeviceClass.ENERGY,
+            state_class=SensorStateClass.TOTAL_INCREASING,
+            suggested_display_precision=2,
+            period=period,
+            value_fn=lambda d, p=period: d.import_kwh(p),
+            exists_fn=lambda d: bool(d.energy),
+        )
+        for name, period in (("today", "day"), ("month", "month"))
+    ),
+    *(
+        P1SensorDescription(
+            key=f"export_{name}",
+            translation_key=f"export_{name}",
+            native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+            device_class=SensorDeviceClass.ENERGY,
+            state_class=SensorStateClass.TOTAL_INCREASING,
+            suggested_display_precision=2,
+            period=period,
+            value_fn=lambda d, p=period: d.export_kwh(p),
+            exists_fn=lambda d: "total_power_export_kwh" in d.data,
+            attrs_fn=lambda d, p=period: {"partial": bool(d.export_base.get(f"{p}_partial"))},
+        )
+        for name, period in (("today", "day"), ("month", "month"))
+    ),
+    *(
+        P1SensorDescription(
+            key=f"cost_{name}",
+            translation_key=f"cost_{name}",
+            native_unit_of_measurement="HUF",
+            device_class=SensorDeviceClass.MONETARY,
+            state_class=SensorStateClass.TOTAL,
+            suggested_display_precision=0,
+            period=period,
+            value_fn=lambda d, p=period: d.cost(p),
+            exists_fn=lambda d: bool((d.energy.get("cost") or {}).get("on")),
+        )
+        for name, period in (("today", "day"), ("month", "month"))
+    ),
+    P1SensorDescription(
+        key="price",
+        translation_key="price",
+        native_unit_of_measurement="HUF/kWh",
+        suggested_display_precision=1,
+        value_fn=lambda d: d.price,
+        exists_fn=lambda d: bool((d.energy.get("cost") or {}).get("on")),
+        attrs_fn=lambda d: {
+            k: (d.energy.get("cost") or {}).get(k) for k in ("tier", "usedWh", "limitWh", "low", "high", "monthly")
+        },
+    ),
     # ---- diagnostics
     P1SensorDescription(
         key="wifi_strength",
@@ -280,6 +340,20 @@ class P1Sensor(P1Entity, SensorEntity):
     def native_value(self) -> Any:
         """Current value (None when the meter did not send it)."""
         return self.entity_description.value_fn(self.coordinator.data)
+
+    @property
+    def last_reset(self) -> datetime | None:
+        """Start of today / this month for the cost sensors (state_class total)."""
+        if self.entity_description.state_class != SensorStateClass.TOTAL or not self.entity_description.period:
+            return None
+        start = dt_util.start_of_local_day()
+        return start.replace(day=1) if self.entity_description.period == "month" else start
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Extra attributes."""
+        fn = self.entity_description.attrs_fn
+        return fn(self.coordinator.data) if fn else None
 
 
 # ---------------------------------------------------------------------- binary sensor

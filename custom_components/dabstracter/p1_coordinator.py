@@ -9,15 +9,18 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
 from .api import DabstracterAuthError, DabstracterConnectionError, DabstracterError, P1Api
 from .const import (
+    CONF_ENERGY_INTERVAL,
     CONF_SCAN_INTERVAL,
     CONF_STATUS_INTERVAL,
     DOMAIN,
     FAIL_TOLERANCE,
+    P1_ENERGY_INTERVAL,
     P1_SCAN_INTERVAL,
     P1_STATUS_INTERVAL,
 )
@@ -39,6 +42,10 @@ class P1Data:
     data: dict[str, Any] = field(default_factory=dict)
     status: dict[str, Any] = field(default_factory=dict)
     diag: dict[str, Any] = field(default_factory=dict)
+    # /api/energy (60 s): days / months [key, importWh, ownWh, batWh, costC, saveC], cost settings
+    energy: dict[str, Any] = field(default_factory=dict)
+    # export kWh at the start of today / this month (the meter keeps no export per day)
+    export_base: dict[str, Any] = field(default_factory=dict)
 
     def status_path(self, *keys: str) -> Any:
         """Nested lookup in /api/status, None when missing."""
@@ -52,6 +59,42 @@ class P1Data:
     def value(self, key: str) -> float | None:
         """Number from /api/v1/data (the firmware leaves out what the meter does not send)."""
         return _num(self.data.get(key))
+
+    def _record(self, list_key: str, key_field: str) -> list[Any] | None:
+        """Today's / this month's record of /api/energy; an empty record before the first Wh."""
+        key = self.energy.get(key_field)
+        if not key:
+            return None
+        for rec in self.energy.get(list_key) or []:
+            if isinstance(rec, list) and len(rec) > 4 and rec[0] == key:
+                return rec
+        return [key, 0, 0, 0, 0, 0]
+
+    def import_kwh(self, period: str) -> float | None:
+        """Grid import today ("day") or this month ("month"), kWh."""
+        rec = self._record("days", "today") if period == "day" else self._record("months", "month")
+        return None if rec is None else round(float(rec[1]) / 1000.0, 3)
+
+    def cost(self, period: str) -> float | None:
+        """Cost of the grid import today / this month (meter's price setting), in Ft."""
+        if not (self.energy.get("cost") or {}).get("on"):
+            return None
+        rec = self._record("days", "today") if period == "day" else self._record("months", "month")
+        return None if rec is None else round(float(rec[4]) / 100.0, 2)
+
+    def export_kwh(self, period: str) -> float | None:
+        """Grid export today / this month, kWh (from the export counter and the stored start value)."""
+        total = self.value("total_power_export_kwh")
+        start = self.export_base.get(f"{period}_start")
+        if total is None or start is None:
+            return None
+        return round(max(0.0, total - float(start)), 3)
+
+    @property
+    def price(self) -> float | None:
+        """Current electricity price (Ft/kWh) when cost tracking is on in the meter."""
+        cost = self.energy.get("cost") or {}
+        return _num(cost.get("price")) if cost.get("on") else None
 
     @property
     def fresh(self) -> bool:
@@ -128,7 +171,11 @@ class P1Coordinator(DataUpdateCoordinator[P1Data]):
         )
         self._status_every = timedelta(seconds=entry.options.get(CONF_STATUS_INTERVAL, P1_STATUS_INTERVAL.seconds))
         self.api = api
+        self._energy_every = timedelta(seconds=entry.options.get(CONF_ENERGY_INTERVAL, P1_ENERGY_INTERVAL.seconds))
         self._status_at: datetime | None = None
+        self._energy_at: datetime | None = None
+        self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.p1_{entry.entry_id}")
+        self._base: dict[str, Any] | None = None
         self._fails = 0
         # /api/status answered 401 and there is no password: grid values only (no PV / battery)
         self.status_locked = False
@@ -137,7 +184,10 @@ class P1Coordinator(DataUpdateCoordinator[P1Data]):
     async def _async_update_data(self) -> P1Data:
         now = dt_util.utcnow()
         old = self.data or P1Data()
-        data = P1Data(data=old.data, status=old.status, diag=old.diag)
+        data = P1Data(data=old.data, status=old.status, diag=old.diag, energy=old.energy)
+        if self._base is None:
+            self._base = await self._store.async_load() or {}
+            self._base["boot"] = True  # baselines set now may miss part of the day
         try:
             if not data.diag:
                 data.diag = await self.api.get_diag()
@@ -156,6 +206,16 @@ class P1Coordinator(DataUpdateCoordinator[P1Data]):
                     # big answer on a busy ESP32: keep the previous one (grid values still come
                     # from /api/v1/data), retry next poll
                     _LOGGER.debug("status fetch failed, keeping old data: %s", err)
+            if not self.status_locked and (self._energy_at is None or now - self._energy_at >= self._energy_every):
+                self._energy_at = now
+                try:
+                    data.energy = await self.api.get_energy()
+                except DabstracterAuthError:
+                    if self.api.has_password:
+                        raise
+                except DabstracterError as err:
+                    # optional data: never let it break the poll
+                    _LOGGER.debug("energy fetch failed, keeping old data: %s", err)
         except DabstracterAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except DabstracterConnectionError as err:
@@ -168,4 +228,27 @@ class P1Coordinator(DataUpdateCoordinator[P1Data]):
             raise UpdateFailed(str(err)) from err
         self._fails = 0
         self.last_ok = dt_util.utcnow()
+        data.export_base = self._update_export_base(data.value("total_power_export_kwh"))
         return data
+
+    def _update_export_base(self, total: float | None) -> dict[str, Any]:
+        """Start value of the export counter for today and this month; a new period starts at the counter's
+        current value. "partial" when the period began while Home Assistant was not polling the meter."""
+        base = self._base if self._base is not None else {}
+        if total is None:
+            return dict(base)
+        local = dt_util.now()
+        keys = {"day": local.strftime("%Y%m%d"), "month": local.strftime("%Y%m")}
+        changed = False
+        for period, key in keys.items():
+            if base.get(period) != key:
+                # a period that began while HA was running (rollover seen live) is complete
+                live = not base.get("boot") and base.get(period) is not None
+                base[period] = key
+                base[f"{period}_start"] = total
+                base[f"{period}_partial"] = not live
+                changed = True
+        base["boot"] = False
+        if changed:
+            self._store.async_delay_save(lambda: {k: v for k, v in base.items() if k != "boot"}, 5)
+        return dict(base)

@@ -261,6 +261,24 @@
       },
       "wifi_strength": {
         "name": "Wi-Fi strength"
+      },
+      "import_today": {
+        "name": "Import today"
+      },
+      "import_month": {
+        "name": "Import this month"
+      },
+      "export_today": {
+        "name": "Export today"
+      },
+      "export_month": {
+        "name": "Export this month"
+      },
+      "cost_today": {
+        "name": "Cost today"
+      },
+      "cost_month": {
+        "name": "Cost this month"
       }
     },
     "binary_sensor": {
@@ -440,7 +458,8 @@
         "description": "How often Home Assistant asks the P1 meter.",
         "data": {
           "scan_interval": "Live values (/api/v1/data)",
-          "status_interval": "Solar, battery, power factor (/api/status)"
+          "status_interval": "Solar, battery, power factor (/api/status)",
+          "energy_interval": "Today / month kWh and cost (/api/energy)"
         }
       }
     }
