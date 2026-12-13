@@ -30,9 +30,9 @@ class DabstracterEntity(CoordinatorEntity[DabstracterCoordinator]):
             sw_version=fw,
             hw_version=(data.status.get("health") or {}).get("board"),
             configuration_url=coordinator.api.base_url,
+            # firmware 2.8.110+ reports the MAC: lets HA link the device to its network entry
+            connections={(CONNECTION_NETWORK_MAC, format_mac(data.mac))} if data.mac else set(),
         )
-        if mac := data.mac:  # firmware 2.8.110+: lets HA link the device to its network entry
-            self._attr_device_info["connections"] = {(CONNECTION_NETWORK_MAC, format_mac(mac))}
 
 
 class P1Entity(CoordinatorEntity[P1Coordinator]):
@@ -54,6 +54,5 @@ class P1Entity(CoordinatorEntity[P1Coordinator]):
             sw_version=data.firmware,
             hw_version=data.board,
             configuration_url=coordinator.api.base_url,
+            connections={(CONNECTION_NETWORK_MAC, format_mac(data.mac))} if data.mac else set(),
         )
-        if mac := data.mac:
-            self._attr_device_info["connections"] = {(CONNECTION_NETWORK_MAC, format_mac(mac))}

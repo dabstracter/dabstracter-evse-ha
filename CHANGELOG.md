@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.4
+
+- Fixed two Home Assistant deprecation warnings.
+
 ## 0.4.3
 
 - P1 meter: house consumption fixed (was 0 W with an inverter).

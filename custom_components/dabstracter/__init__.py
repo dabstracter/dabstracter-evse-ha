@@ -37,7 +37,7 @@ from .coordinator import DabstracterConfigEntry, DabstracterCoordinator
 from .p1_coordinator import P1Coordinator
 from .helpers import run_api
 from .mqtt_check import async_track_mqtt_duplicate
-from .session import new_session
+from .session import new_session, release_session
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -221,10 +221,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: DabstracterConfigEntry) 
     try:
         await coordinator.async_config_entry_first_refresh()
     except BaseException:
-        await session.close()
+        release_session(session)
         raise
-    entry.async_on_unload(session.close)
     entry.runtime_data = coordinator
+    entry.async_on_unload(lambda: release_session(session))  # HA does it too; explicit is safe
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     async_track_mqtt_duplicate(hass, entry)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
@@ -243,10 +243,10 @@ async def _async_setup_p1(hass: HomeAssistant, entry: DabstracterConfigEntry, se
     try:
         await coordinator.async_config_entry_first_refresh()
     except BaseException:
-        await session.close()
+        release_session(session)
         raise
-    entry.async_on_unload(session.close)
     entry.runtime_data = coordinator
+    entry.async_on_unload(lambda: release_session(session))  # HA does it too; explicit is safe
     await hass.config_entries.async_forward_entry_setups(entry, P1_PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True

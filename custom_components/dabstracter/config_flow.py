@@ -59,7 +59,7 @@ from .const import (
     STATUS_INTERVAL,
     USERNAMES,
 )
-from .session import new_session
+from .session import new_session, release_session
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -122,7 +122,7 @@ class DabstracterConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def _validate(self, data: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, str]]:
         """Try the credentials. Returns (status json, errors)."""
-        session = new_session(self.hass)  # own session, closed after the check
+        session = new_session(self.hass)  # own session, released after the check
         api = DabstracterApi(
             session,
             data[CONF_HOST],
@@ -142,7 +142,7 @@ class DabstracterConfigFlow(ConfigFlow, domain=DOMAIN):
             _LOGGER.exception("Unexpected answer from %s", data[CONF_HOST])
             return {}, {"base": "unknown"}
         finally:
-            await session.close()
+            release_session(session)
         if "dlm" not in status or "ev" not in status:
             return {}, {"base": "not_dabstracter"}
         role = (status.get("auth") or {}).get("role")
@@ -194,7 +194,7 @@ class DabstracterConfigFlow(ConfigFlow, domain=DOMAIN):
         try:
             found = await probe(session, host)
         finally:
-            await session.close()
+            release_session(session)
         if not found:
             return self.async_abort(reason="not_dabstracter")
         name = (discovery_info.hostname or discovery_info.name or host).split(".")[0].lower()
@@ -297,7 +297,7 @@ class DabstracterConfigFlow(ConfigFlow, domain=DOMAIN):
             _LOGGER.exception("Unexpected answer from %s", data[CONF_HOST])
             return {}, {"base": "unknown"}
         finally:
-            await session.close()
+            release_session(session)
         return diag, {}
 
     @staticmethod
@@ -332,7 +332,7 @@ class DabstracterConfigFlow(ConfigFlow, domain=DOMAIN):
         try:
             diag = await probe_p1(session, host)
         finally:
-            await session.close()
+            release_session(session)
         if diag is None:
             return self.async_abort(reason="not_dabstracter")
         await self.async_set_unique_id(p1_unique_id(diag["mac"]))

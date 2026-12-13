@@ -7,7 +7,7 @@ import { LitElement, html, svg, css, unsafeCSS, nothing, type PropertyValues, ty
 import "./dabstracter-p1-card";
 import { svgIcon, ICON_CSS, type IconName } from "./icons";  // the P1 meter card ships in the same file
 
-const VERSION = "0.4.3";
+const VERSION = "0.4.4";
 
 type HassEntity = { entity_id: string; state: string; attributes: Record<string, any> };
 type EntReg = { entity_id: string; device_id?: string; platform?: string; translation_key?: string };
