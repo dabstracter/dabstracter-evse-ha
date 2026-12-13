@@ -1,8 +1,9 @@
-# DABSTRACTER EVSE – Home Assistant integration + charger card
+# DABSTRACTER EVSE & P1 meter – Home Assistant integration + cards
 
-Native Home Assistant integration for the DABSTRACTER EVSE wallbox and the DABSTRACTER P1 meter. It talks to the charger over the
-**local Wi-Fi HTTP API** — no MQTT, no cloud, works offline. The package includes a phone-first Lovelace
-card (`dabstracter-charger-card`) that the integration loads automatically.
+Native Home Assistant integration for the DABSTRACTER EVSE wallbox and the DABSTRACTER P1 meter (with or
+without a charger). It talks to the devices over their **local Wi-Fi HTTP API** — no MQTT, no cloud, works
+offline. The package includes two phone-first Lovelace cards (`dabstracter-charger-card`,
+`dabstracter-p1-card`) that the integration loads automatically.
 
 [Magyar leírás → README.hu.md](README.hu.md)
 

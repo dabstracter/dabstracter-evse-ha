@@ -1,8 +1,9 @@
-# DABSTRACTER EVSE – Home Assistant integráció + töltőkártya
+# DABSTRACTER EVSE és P1 mérő – Home Assistant integráció + kártyák
 
-Natív Home Assistant integráció a DABSTRACTER EVSE fali töltőhöz. **Közvetlenül a helyi Wi-Fi hálózaton**
-beszél a töltő HTTP API-jával: nincs MQTT, nincs felhő, internet nélkül is működik. A csomagban van egy
-telefonra tervezett Lovelace kártya is (`dabstracter-charger-card`), amit az integráció automatikusan betölt.
+Natív Home Assistant integráció a DABSTRACTER EVSE fali töltőhöz és a DABSTRACTER P1 mérőhöz (töltővel vagy
+anélkül). **Közvetlenül a helyi Wi-Fi hálózaton** beszél az eszközök HTTP API-jával: nincs MQTT, nincs felhő,
+internet nélkül is működik. A csomagban két telefonra tervezett Lovelace kártya is van
+(`dabstracter-charger-card`, `dabstracter-p1-card`), amiket az integráció automatikusan betölt.
 
 [English documentation → README.md](README.md)
 
