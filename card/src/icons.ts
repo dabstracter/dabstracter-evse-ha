@@ -1,6 +1,6 @@
 // Line icons of the DABSTRACTER portal and dabstracter.com (dabstracter-portal src/icons.ts): 24×24,
 // 1.5 px round strokes, no fill, colour from currentColor. Only the symbols the cards use are copied.
-import { html } from "lit";
+import { html, svg } from "lit";
 import { unsafeSVG } from "lit/directives/unsafe-svg.js";
 
 const ICONS = {
@@ -32,6 +32,11 @@ export type IconName = keyof typeof ICONS;
 /** Decorative inline icon (class "ico"; size and colour from the surrounding text). */
 export function icon(name: IconName, cls = "") {
   return html`<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${unsafeSVG(ICONS[name])}</svg>`;
+}
+
+/** The same icon inside an SVG drawing (x, y = top left corner, size in user units). */
+export function svgIcon(name: IconName, x: number, y: number, size = 14) {
+  return svg`<svg class="ico" x=${x} y=${y} width=${size} height=${size} viewBox="0 0 24 24" aria-hidden="true">${unsafeSVG(ICONS[name])}</svg>`;
 }
 
 /** CSS for icon(): add to the card's static styles. */

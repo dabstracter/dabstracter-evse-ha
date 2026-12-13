@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2
+
+- Charger card: new icons in the energy flow.
+
 ## 0.4.1
 
 - P1 meter: import, export and cost for today and this month; electricity price.

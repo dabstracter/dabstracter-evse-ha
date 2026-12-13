@@ -3,10 +3,11 @@
 // and slider, charging limit and target-time quick chips, monthly discount band meter, today / month /
 // total kWh, energy flow as bar or diagram, and a "last update" footer. Entities are found by
 // device + translation_key of the dabstracter integration; each one can be overridden in the editor.
-import { LitElement, html, svg, css, nothing, type PropertyValues, type TemplateResult } from "lit";
-import "./dabstracter-p1-card";  // the P1 meter card ships in the same file
+import { LitElement, html, svg, css, unsafeCSS, nothing, type PropertyValues, type TemplateResult } from "lit";
+import "./dabstracter-p1-card";
+import { svgIcon, ICON_CSS, type IconName } from "./icons";  // the P1 meter card ships in the same file
 
-const VERSION = "0.4.1";
+const VERSION = "0.4.2";
 
 type HassEntity = { entity_id: string; state: string; attributes: Record<string, any> };
 type EntReg = { entity_id: string; device_id?: string; platform?: string; translation_key?: string };
@@ -564,11 +565,12 @@ class DabstracterChargerCard extends LitElement {
     const evOwn = ev >= 50 ? Math.round((100 * (ev - Math.min(ev, gIn))) / ev) : null;
     const W = (w: number) => fmtW(w, loc);
     // node: glow + box + value, label above (top / sides) or below (bottom row)
-    const node = (x: number, y: number, color: string, label: string, value: string, w: number, below = false) => svg`
+    const node = (x: number, y: number, color: string, ic: IconName, label: string, value: string, w: number, below = false) => svg`
       <g class="fn ${w >= 10 ? "act" : ""}" style="--c:${color}">
         <rect class="fg" x=${x - 46} y=${y - 19} width="92" height="38" rx="12"/>
         <rect class="fb" x=${x - 44} y=${y - 17} width="88" height="34" rx="11"/>
-        <text x=${x} y=${y + 5} text-anchor="middle" class="fv">${value}</text>
+        <g class="fi">${svgIcon(ic, x - 38, y - 7)}</g>
+        <text x=${x + 8} y=${y + 5} text-anchor="middle" class="fv">${value}</text>
         <text x=${x} y=${below ? y + 34 : y - 26} text-anchor="middle" class="ft">${label}</text></g>`;
     // wire: thicker and faster with more power; rev = the dots run backwards
     const wire = (x1: number, y1: number, x2: number, y2: number, color: string, w: number, rev = false) => {
@@ -590,18 +592,18 @@ class DabstracterChargerCard extends LitElement {
       <rect x="154" y="124" width="52" height="52" rx="14" class="fhub"/>
       <text x="180" y="149" text-anchor="middle" class="fhi">⇄</text>
       ${self != null ? svg`<text x="180" y="166" text-anchor="middle" class="fhs">${self} %</text>` : nothing}
-      ${node(180, 49, C.pv, `☀️ ${this.t("pv_long")}`, dash(v.pv, W(pv)), pv)}
-      ${node(62, 150, gOut > gIn ? C.exp : C.grid, `⚡ ${this.t("grid")}`, dash(v.grid, W(Math.max(gIn, gOut))), gIn + gOut)}
+      ${node(180, 49, C.pv, "sun", `${this.t("pv_long")}`, dash(v.pv, W(pv)), pv)}
+      ${node(62, 150, gOut > gIn ? C.exp : C.grid, "grid-power", `${this.t("grid")}`, dash(v.grid, W(Math.max(gIn, gOut))), gIn + gOut)}
       <text x="62" y="186" text-anchor="middle" class="fs2">${gridSub}</text>
-      ${node(298, 150, C.house, `🏠 ${this.t("house_tot")}`, dash(v.house, W(cons)), cons)}
-      ${node(180, 252, C.bat, `🔋 ${this.t("battery")}`, dash(v.bat, W(Math.max(bChg, bDis))), bChg + bDis, true)}
+      ${node(298, 150, C.house, "home", `${this.t("house_tot")}`, dash(v.house, W(cons)), cons)}
+      ${node(180, 252, C.bat, "battery", `${this.t("battery")}`, dash(v.bat, W(Math.max(bChg, bDis))), bChg + bDis, true)}
       <text x="128" y="257" text-anchor="end" class="fs2">${batSub}</text>
       ${socPct != null ? svg`
         <rect x="148" y="296" width="60" height="16" rx="4" fill="none" stroke=${C.bat} stroke-width="1.6"/>
         <rect x="208" y="301" width="3" height="6" rx="1" fill=${C.bat}/>
         <rect x="150" y="298" width=${(56 * socPct / 100).toFixed(1)} height="12" rx="2.5" fill=${C.bat} opacity=".45"/>
         <text x="178" y="308" text-anchor="middle" class="fsoc">${Math.round(socPct)} %</text>` : nothing}
-      ${node(298, 252, C.ev, `🚗 ${this.t("ev")}${evOwn != null ? " · " + this.t("ev_own", { n: evOwn }) : ""}`, W(ev), ev, true)}
+      ${node(298, 252, C.ev, "car", `${this.t("ev")}${evOwn != null ? " · " + this.t("ev_own", { n: evOwn }) : ""}`, W(ev), ev, true)}
     </svg>`;
   }
 
@@ -710,7 +712,7 @@ class DabstracterChargerCard extends LitElement {
       : html`<div class="foot err">${this.t("offline", { t: ago })}</div>`;
   }
 
-  static styles = css`
+  static styles = [unsafeCSS(ICON_CSS), css`
     :host { --dab-green: #10b981; --dab-red: #f87171; --dab-amber: #f59e0b; --dab-accent: var(--primary-color, #38bdf8); }
     ha-card { padding: 16px; }
     .title { font-size: 1.1rem; font-weight: 700; margin-bottom: 8px; }
@@ -808,6 +810,8 @@ class DabstracterChargerCard extends LitElement {
     .flsvg .fsoc { fill: var(--primary-text-color); font-size: 10.5px; font-weight: 800; }
     .flsvg .fn.act .fb { opacity: 1; fill: color-mix(in srgb, var(--c) 16%, transparent); }
     .flsvg .fn.act .ft { fill: var(--c); }
+    .flsvg .fi { color: var(--secondary-text-color); }
+    .flsvg .fn.act .fi { color: var(--c); }
     .flsvg .fhub { fill: rgba(128,128,128,.1); stroke: var(--divider-color); stroke-width: 2; }
     .flsvg .fhi { fill: var(--secondary-text-color); font-size: 18px; }
     .flsvg .flb { stroke-width: 2; opacity: .18; }
@@ -865,7 +869,7 @@ class DabstracterChargerCard extends LitElement {
     button:focus-visible, input:focus-visible { outline: 2px solid var(--dab-accent); outline-offset: 2px; }
     @media (prefers-reduced-motion: reduce) { .rbar.live::after { animation: none; display: none; } }
     @media (max-width: 420px) { .hpow { font-size: 2.3rem; } ha-card { padding: 14px; } .st b { font-size: 1rem; } }
-  `;
+  `];
 }
 
 // ---------------------------------------------------------------------- editor
