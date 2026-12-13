@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.3
+
+- P1 meter: house consumption fixed (was 0 W with an inverter).
+- P1 meter: export today / this month from the meter when its firmware provides it.
+
 ## 0.4.2
 
 - Charger card: new icons in the energy flow.

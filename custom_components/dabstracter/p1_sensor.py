@@ -254,7 +254,7 @@ P1_SENSORS: tuple[P1SensorDescription, ...] = (
             period=period,
             value_fn=lambda d, p=period: d.export_kwh(p),
             exists_fn=lambda d: "total_power_export_kwh" in d.data,
-            attrs_fn=lambda d, p=period: {"partial": bool(d.export_base.get(f"{p}_partial"))},
+            attrs_fn=lambda d, p=period: {"partial": d.export_partial(p)},
         )
         for name, period in (("today", "day"), ("month", "month"))
     ),

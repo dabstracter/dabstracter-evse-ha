@@ -82,8 +82,33 @@ class P1Data:
         rec = self._record("days", "today") if period == "day" else self._record("months", "month")
         return None if rec is None else round(float(rec[4]) / 100.0, 2)
 
+    def _meter_export_wh(self, period: str) -> float | None:
+        """Export Wh of today / this month from /api/energy (firmware 0.5.67+: 7th field of the record).
+
+        None when the firmware does not send it (no record has the field), e.g. older firmware or the
+        meter's cost tracking off (then the lists stay empty)."""
+        list_key, key_field = ("days", "today") if period == "day" else ("months", "month")
+        recs = [r for r in self.energy.get(list_key) or [] if isinstance(r, list)]
+        if not any(len(r) >= 7 for r in recs):
+            return None
+        key = self.energy.get(key_field)
+        for rec in recs:
+            if rec and rec[0] == key:
+                return _num(rec[6]) if len(rec) >= 7 else None
+        return 0.0  # no record yet for the new day / month
+
+    def export_partial(self, period: str) -> bool:
+        """The export value misses part of the period (counter method, period began without HA)."""
+        if self._meter_export_wh(period) is not None:
+            return False
+        return bool(self.export_base.get(f"{period}_partial"))
+
     def export_kwh(self, period: str) -> float | None:
-        """Grid export today / this month, kWh (from the export counter and the stored start value)."""
+        """Grid export today / this month, kWh: the meter's own figure when the firmware sends it,
+        otherwise from the export counter and the stored start value."""
+        wh = self._meter_export_wh(period)
+        if wh is not None:
+            return round(wh / 1000.0, 3)
         total = self.value("total_power_export_kwh")
         start = self.export_base.get(f"{period}_start")
         if total is None or start is None:
@@ -127,9 +152,11 @@ class P1Data:
 
     @property
     def house_power(self) -> float | None:
-        """House consumption (W): the inverter's own figure, else grid + PV + battery."""
+        """House consumption (W): the inverter's own figure, else grid + PV + battery.
+
+        The firmware sends pLoad in the Fronius convention for every inverter type: negative = consumption."""
         if self.status_path("inv", "flowOk") and (load := _num(self.status_path("inv", "pLoad"))) is not None:
-            return max(0.0, load)
+            return max(0.0, -load)
         grid = self.value("active_power_w")
         pv = self.pv_power
         if grid is None or pv is None:
