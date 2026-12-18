@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.5
+
+- P1 meter: export today / this month no longer drops to 0 when the meter restarts.
+
 ## 0.4.4
 
 - Fixed two Home Assistant deprecation warnings.

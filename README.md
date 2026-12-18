@@ -9,7 +9,7 @@ offline. The package includes two phone-first Lovelace cards (`dabstracter-charg
 
 | | |
 |---|---|
-| Version | 0.4.4 ([changelog](CHANGELOG.md)) |
+| Version | 0.4.5 ([changelog](CHANGELOG.md)) |
 | Home Assistant | 2025.1 or newer (logo display needs 2026.x) |
 | Charger firmware | 2.8.76 or newer (`/api/mini`) |
 | P1 meter firmware | 0.5.65 or newer |

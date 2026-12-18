@@ -92,10 +92,17 @@ class P1Data:
         if not any(len(r) >= 7 for r in recs):
             return None
         key = self.energy.get(key_field)
+        if not key:  # meter clock not set yet (boot, before NTP): the period is unknown
+            return None
         for rec in recs:
             if rec and rec[0] == key:
                 return _num(rec[6]) if len(rec) >= 7 else None
         return 0.0  # no record yet for the new day / month
+
+    def _period_unknown(self, period: str) -> bool:
+        """/api/energy answered, but with today / month = 0: the meter has no valid time yet."""
+        key_field = "today" if period == "day" else "month"
+        return bool(self.energy) and key_field in self.energy and not self.energy.get(key_field)
 
     def export_partial(self, period: str) -> bool:
         """The export value misses part of the period (counter method, period began without HA)."""
@@ -106,6 +113,10 @@ class P1Data:
     def export_kwh(self, period: str) -> float | None:
         """Grid export today / this month, kWh: the meter's own figure when the firmware sends it,
         otherwise from the export counter and the stored start value."""
+        if self._period_unknown(period):
+            # the meter just booted and has no clock yet: report nothing rather than a value that
+            # would look like a reset to the long-term statistics
+            return None
         wh = self._meter_export_wh(period)
         if wh is not None:
             return round(wh / 1000.0, 3)
