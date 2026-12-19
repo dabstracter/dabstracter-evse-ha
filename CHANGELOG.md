@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.7
+
+- P1 meter card: energy flow diagram.
+
 ## 0.4.6
 
 - Charger card: new energy flow diagram.

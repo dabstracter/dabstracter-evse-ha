@@ -8,7 +8,7 @@ import "./dabstracter-p1-card";
 import { ICON_CSS } from "./icons";
 import { flowScene, FLOW_SCENE_CSS } from "./flow_scene";  // the P1 meter card ships in the same file
 
-const VERSION = "0.4.6";
+const VERSION = "0.4.7";
 
 type HassEntity = { entity_id: string; state: string; attributes: Record<string, any> };
 type EntReg = { entity_id: string; device_id?: string; platform?: string; translation_key?: string };

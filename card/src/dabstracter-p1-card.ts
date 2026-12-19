@@ -1,9 +1,10 @@
 // DABSTRACTER P1 meter card for Home Assistant (Lit). Read only, phone first. The grid power (import /
-// export) is always on top; every other part — solar · house · battery, today, this month, electricity
+// export) is always on top; every other part — energy flow scene, solar · house · battery, today, this month, electricity
 // price, phases, lifetime totals — can be shown, moved under the "Details" fold or hidden in the editor.
 // Icons: the line icon set of the DABSTRACTER portal. Entities are found by device + translation_key.
 import { LitElement, html, css, unsafeCSS, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { icon, ICON_CSS } from "./icons";
+import { flowScene, FLOW_SCENE_CSS } from "./flow_scene";
 
 type HassEntity = { entity_id: string; state: string; attributes: Record<string, any> };
 type EntReg = { entity_id: string; device_id?: string; platform?: string; translation_key?: string };
@@ -16,10 +17,10 @@ type Hass = {
 };
 
 type Place = "show" | "details" | "hide";
-const SECTIONS = ["sources", "today", "month", "price", "phases", "totals"] as const;
+const SECTIONS = ["flow", "sources", "today", "month", "price", "phases", "totals"] as const;
 type Section = (typeof SECTIONS)[number];
 const DEFAULTS: Record<Section, Place> = {
-  sources: "show", today: "show", month: "show", price: "details", phases: "details", totals: "hide",
+  flow: "show", sources: "hide", today: "show", month: "show", price: "details", phases: "details", totals: "hide",
 };
 
 interface P1Config extends Partial<Record<Section, Place>> {
@@ -40,7 +41,7 @@ const I18N: Record<string, Record<string, string>> = {
     missing: "Pick the DABSTRACTER P1 meter in the card editor.", device: "P1 meter", title: "Title",
     today: "Today", month: "This month", in: "Import", out: "Export", cost: "Cost", price: "Electricity price",
     low: "low price", high: "high price", band: "Discount band", details: "Details", less: "Less",
-    sources: "Solar · house · battery", totals: "Lifetime totals", show_cost: "Show cost",
+    flow: "Energy flow", sources: "Solar · house · battery", totals: "Lifetime totals", show_cost: "Show cost",
     show: "Show", hide: "Hide", fold: "Under Details", partial: "since the start of Home Assistant",
     updated: "Updated {t} ago", offline: "No connection to the meter · last data {t} ago", now: "just now",
     s: "{n} s", m: "{n} min", h: "{h} h {m} min",
@@ -52,7 +53,7 @@ const I18N: Record<string, Record<string, string>> = {
     missing: "Válaszd ki a DABSTRACTER P1 mérőt a kártya-szerkesztőben.", device: "P1 mérő", title: "Cím",
     today: "Ma", month: "E hónap", in: "Vétel", out: "Betáp.", cost: "Költség", price: "Áramár",
     low: "kedvezményes ár", high: "magas ár", band: "Kedvezményes sáv", details: "Részletek", less: "Kevesebb",
-    sources: "Napelem · ház · akku", totals: "Összesítők (mérőállás)", show_cost: "Költség mutatása",
+    flow: "Energiafolyam", sources: "Napelem · ház · akku", totals: "Összesítők (mérőállás)", show_cost: "Költség mutatása",
     show: "Látszik", hide: "Rejtve", fold: "Részletek alatt", partial: "a Home Assistant indulása óta",
     updated: "Frissítve {t}", offline: "Nincs kapcsolat a mérővel · utolsó adat {t}", now: "most",
     s: "{n} mp-e", m: "{n} perce", h: "{h} ó {m} perce",
@@ -197,6 +198,7 @@ class DabstracterP1Card extends LitElement {
     const tariff = this.n("tariff");
 
     const parts: Record<Section, () => TemplateResult | typeof nothing> = {
+      flow: () => this._flow(loc, unavailable || !fresh),
       sources: () => this._sources(loc),
       today: () => this._period("today", loc),
       month: () => this._period("month", loc),
@@ -235,6 +237,21 @@ class DabstracterP1Card extends LitElement {
     const f = Math.min(1, Math.abs(grid) / full) * 50;
     return html`<div class="gauge" aria-hidden="true">
       <i style="left:${grid > 0 ? 50 - f : 50}%;width:${f}%;background:${grid > 0 ? C.grid : C.exp}"></i><b></b></div>`;
+  }
+
+  /** The portal's energy flow scene (sun, pylon, house, battery); drawn only with solar, battery or house data. */
+  private _flow(loc: string, stale: boolean) {
+    const has = (k: string) => !!this._e[k];
+    if (!has("pv_power") && !has("house_power") && !has("battery_power") && !has("battery_soc")) return nothing;
+    const val = (k: string) => (has(k) ? this.n(k) : null);
+    // a present entity with no value yet still draws its node (0), a missing one leaves it out
+    const node = (k: string) => (has(k) ? this.n(k) ?? 0 : null);
+    const imp = this.n("import_today"), exp = this.n("export_today");
+    const today = imp != null ? { gridIn: imp * 1000, gridOut: exp != null ? exp * 1000 : null } : null;
+    return html`<div class="sec flow">${flowScene({
+      grid: this.n("grid_power"), pv: node("pv_power"), bat: node("battery_power"), soc: val("battery_soc"),
+      ev: null, house: val("house_power"),
+    }, today, lang(this.hass), loc, stale)}</div>`;
   }
 
   private _sources(loc: string) {
@@ -352,7 +369,7 @@ class DabstracterP1Card extends LitElement {
       : html`<div class="foot err">${icon("wifi-off")} ${this.t("offline", { t: ago })}</div>`;
   }
 
-  static styles = [unsafeCSS(ICON_CSS), css`
+  static styles = [unsafeCSS(ICON_CSS), unsafeCSS(FLOW_SCENE_CSS), css`
     :host { --dab-accent: var(--primary-color, #38bdf8); }
     ha-card { display: block; padding: 14px 16px 10px; overflow: hidden; position: relative; }
     ha-card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 96px; pointer-events: none; opacity: .5;
@@ -424,6 +441,7 @@ class DabstracterP1Card extends LitElement {
     .more .chev.up { transform: rotate(-90deg); }
     .more:focus-visible { outline: 2px solid var(--dab-accent); outline-offset: 2px; border-radius: 8px; }
     .fold > :first-child { margin-top: 0; }
+    .flow { padding-top: 6px; }
     .foot { margin-top: 8px; font-size: .72rem; color: var(--secondary-text-color); text-align: center; }
     .foot.err { color: var(--error-color, #ef4444); }
     @media (max-width: 380px) { .hpow { font-size: 2.1rem; } .pc b { font-size: .98rem; } .tv { font-size: 1rem; } ha-card { padding: 12px 12px 8px; } }
@@ -478,7 +496,7 @@ if (!(window as any).customCards.some((c: any) => c.type === "dabstracter-p1-car
   (window as any).customCards.push({
     type: "dabstracter-p1-card",
     name: "DABSTRACTER P1 meter",
-    description: "Grid import / export now, today and this month, cost, solar, battery and phases from the DABSTRACTER P1 meter",
+    description: "Grid import / export now, energy flow, today and this month, cost, solar, battery and phases from the DABSTRACTER P1 meter",
     preview: true,
     documentationURL: "https://github.com/dabstracter/dabstracter-evse-ha",
   });
