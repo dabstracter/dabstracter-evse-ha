@@ -3,11 +3,12 @@
 // and slider, charging limit and target-time quick chips, monthly discount band meter, today / month /
 // total kWh, energy flow as bar or diagram, and a "last update" footer. Entities are found by
 // device + translation_key of the dabstracter integration; each one can be overridden in the editor.
-import { LitElement, html, svg, css, unsafeCSS, nothing, type PropertyValues, type TemplateResult } from "lit";
+import { LitElement, html, css, unsafeCSS, nothing, type PropertyValues, type TemplateResult } from "lit";
 import "./dabstracter-p1-card";
-import { svgIcon, ICON_CSS, type IconName } from "./icons";  // the P1 meter card ships in the same file
+import { ICON_CSS } from "./icons";
+import { flowScene, FLOW_SCENE_CSS } from "./flow_scene";  // the P1 meter card ships in the same file
 
-const VERSION = "0.4.5";
+const VERSION = "0.4.6";
 
 type HassEntity = { entity_id: string; state: string; attributes: Record<string, any> };
 type EntReg = { entity_id: string; device_id?: string; platform?: string; translation_key?: string };
@@ -555,56 +556,14 @@ class DabstracterChargerCard extends LitElement {
     </div>`;
   }
 
-  // Same cross layout as the portal and the charger's own web UI: PV on top, grid left, battery below the
-  // hub (with a charge gauge), house right (total incl. the car), the car hanging below the house.
+  // The portal's shared energy flow scene (flow_scene.ts): sun, pylon, house, battery, car.
   private _diagram(loc: string, v: { pv: number | null; grid: number | null; house: number | null; bat: number | null; ev: number | null; soc: number | null }) {
-    const pos = (n: number | null) => (n == null ? 0 : Math.max(0, n)), neg = (n: number | null) => (n == null ? 0 : Math.max(0, -n));
-    const pv = pos(v.pv), gIn = pos(v.grid), gOut = neg(v.grid), bDis = pos(v.bat), bChg = neg(v.bat), house = pos(v.house), ev = pos(v.ev);
-    const cons = house + ev;
-    const self = cons > 20 ? Math.max(0, Math.min(100, Math.round(100 * (1 - gIn / cons)))) : null;
-    const evOwn = ev >= 50 ? Math.round((100 * (ev - Math.min(ev, gIn))) / ev) : null;
-    const W = (w: number) => fmtW(w, loc);
-    // node: glow + box + value, label above (top / sides) or below (bottom row)
-    const node = (x: number, y: number, color: string, ic: IconName, label: string, value: string, w: number, below = false) => svg`
-      <g class="fn ${w >= 10 ? "act" : ""}" style="--c:${color}">
-        <rect class="fg" x=${x - 46} y=${y - 19} width="92" height="38" rx="12"/>
-        <rect class="fb" x=${x - 44} y=${y - 17} width="88" height="34" rx="11"/>
-        <g class="fi">${svgIcon(ic, x - 38, y - 7)}</g>
-        <text x=${x + 8} y=${y + 5} text-anchor="middle" class="fv">${value}</text>
-        <text x=${x} y=${below ? y + 34 : y - 26} text-anchor="middle" class="ft">${label}</text></g>`;
-    // wire: thicker and faster with more power; rev = the dots run backwards
-    const wire = (x1: number, y1: number, x2: number, y2: number, color: string, w: number, rev = false) => {
-      const on = w >= 10;
-      const style = on ? `stroke-width:${(3.5 + Math.min(4, w / 2000)).toFixed(1)};animation-duration:${Math.max(0.4, 1.6 - w / 6000).toFixed(2)}s` : "";
-      return svg`<line class="flb" x1=${x1} y1=${y1} x2=${x2} y2=${y2} stroke=${color}/>
-        ${on ? svg`<line class="fl ${rev ? "rev" : ""}" style=${style} x1=${x1} y1=${y1} x2=${x2} y2=${y2} stroke=${color}/>` : nothing}`;
-    };
-    const dash = (n: number | null, s: string) => (n == null ? "–" : s);
-    const socPct = v.soc == null ? null : Math.max(0, Math.min(100, v.soc));
-    const gridSub = v.grid == null ? "" : gOut >= 10 ? this.t("export") : gIn >= 10 ? this.t("grid_in") : "";
-    const batSub = v.bat == null ? "" : bChg >= 10 ? this.t("bat_chg") : bDis >= 10 ? this.t("bat_dis") : "";
-    return html`<svg class="flsvg" viewBox="0 0 360 318" role="img" aria-label=${this.t("flow")}>
-      ${wire(180, 68, 180, 124, C.pv, pv)}
-      ${wire(108, 150, 154, 150, gOut > gIn ? C.exp : C.grid, gIn + gOut, gOut > gIn)}
-      ${wire(206, 150, 252, 150, C.house, cons)}
-      ${wire(180, 176, 180, 233, C.bat, bChg + bDis, bDis > bChg)}
-      ${wire(298, 169, 298, 233, C.ev, ev)}
-      <rect x="154" y="124" width="52" height="52" rx="14" class="fhub"/>
-      <text x="180" y="149" text-anchor="middle" class="fhi">⇄</text>
-      ${self != null ? svg`<text x="180" y="166" text-anchor="middle" class="fhs">${self} %</text>` : nothing}
-      ${node(180, 49, C.pv, "sun", `${this.t("pv_long")}`, dash(v.pv, W(pv)), pv)}
-      ${node(62, 150, gOut > gIn ? C.exp : C.grid, "grid-power", `${this.t("grid")}`, dash(v.grid, W(Math.max(gIn, gOut))), gIn + gOut)}
-      <text x="62" y="186" text-anchor="middle" class="fs2">${gridSub}</text>
-      ${node(298, 150, C.house, "home", `${this.t("house_tot")}`, dash(v.house, W(cons)), cons)}
-      ${node(180, 252, C.bat, "battery", `${this.t("battery")}`, dash(v.bat, W(Math.max(bChg, bDis))), bChg + bDis, true)}
-      <text x="128" y="257" text-anchor="end" class="fs2">${batSub}</text>
-      ${socPct != null ? svg`
-        <rect x="148" y="296" width="60" height="16" rx="4" fill="none" stroke=${C.bat} stroke-width="1.6"/>
-        <rect x="208" y="301" width="3" height="6" rx="1" fill=${C.bat}/>
-        <rect x="150" y="298" width=${(56 * socPct / 100).toFixed(1)} height="12" rx="2.5" fill=${C.bat} opacity=".45"/>
-        <text x="178" y="308" text-anchor="middle" class="fsoc">${Math.round(socPct)} %</text>` : nothing}
-      ${node(298, 252, C.ev, "car", `${this.t("ev")}${evOwn != null ? " · " + this.t("ev_own", { n: evOwn }) : ""}`, W(ev), ev, true)}
-    </svg>`;
+    const today = num(this.s("today"));
+    return flowScene(
+      { grid: v.grid, pv: v.pv, bat: v.bat, soc: v.soc, ev: v.ev ?? 0, house: v.house },
+      today != null ? { ev: today * 1000 } : null,
+      lang(this.hass), loc, !!(this._link && !this._link.ok),
+    );
   }
 
   // ------------------------------------------------------------------ compact view
@@ -712,7 +671,7 @@ class DabstracterChargerCard extends LitElement {
       : html`<div class="foot err">${this.t("offline", { t: ago })}</div>`;
   }
 
-  static styles = [unsafeCSS(ICON_CSS), css`
+  static styles = [unsafeCSS(ICON_CSS), unsafeCSS(FLOW_SCENE_CSS), css`
     :host { --dab-green: #10b981; --dab-red: #f87171; --dab-amber: #f59e0b; --dab-accent: var(--primary-color, #38bdf8); }
     ha-card { padding: 16px; }
     .title { font-size: 1.1rem; font-weight: 700; margin-bottom: 8px; }
@@ -799,25 +758,6 @@ class DabstracterChargerCard extends LitElement {
     .flbr.top .bk i { border-bottom: 0; border-radius: 6px 6px 0 0; }
     .flbr.bot .bk i { border-top: 0; border-radius: 0 0 6px 6px; }
     .flbr .bk span { font-size: .78rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; padding: 2px 0; font-variant-numeric: tabular-nums; }
-    .flsvg { width: 100%; max-width: 420px; display: block; margin: 0 auto; overflow: visible; }
-    .flsvg .fv { fill: var(--primary-text-color); font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
-    .flsvg .ft { fill: var(--secondary-text-color); font-size: 11.5px; font-weight: 700; }
-    .flsvg .fb { fill: rgba(128,128,128,.06); stroke: var(--c); stroke-width: 2; opacity: .45; transition: all .4s; }
-    .flsvg .fg { fill: none; stroke: var(--c); stroke-width: 6; opacity: 0; filter: blur(4px); transition: opacity .4s; }
-    .flsvg .fn.act .fg { opacity: .35; }
-    .flsvg .fs2 { fill: var(--secondary-text-color); font-size: 11px; }
-    .flsvg .fhs { fill: var(--primary-text-color); font-size: 10.5px; font-weight: 800; }
-    .flsvg .fsoc { fill: var(--primary-text-color); font-size: 10.5px; font-weight: 800; }
-    .flsvg .fn.act .fb { opacity: 1; fill: color-mix(in srgb, var(--c) 16%, transparent); }
-    .flsvg .fn.act .ft { fill: var(--c); }
-    .flsvg .fi { color: var(--secondary-text-color); }
-    .flsvg .fn.act .fi { color: var(--c); }
-    .flsvg .fhub { fill: rgba(128,128,128,.1); stroke: var(--divider-color); stroke-width: 2; }
-    .flsvg .fhi { fill: var(--secondary-text-color); font-size: 18px; }
-    .flsvg .flb { stroke-width: 2; opacity: .18; }
-    .flsvg .fl { stroke-width: 4; stroke-linecap: round; stroke-dasharray: 0 13; animation: flmove 1.2s linear infinite; }
-    .flsvg .fl.rev { animation-direction: reverse; }
-    @keyframes flmove { to { stroke-dashoffset: -13; } }
     .lgs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; margin-top: 10px; font-size: .82rem; }
     .lgh { display: flex; justify-content: space-between; border-bottom: 1px solid var(--divider-color); padding-bottom: 3px; }
     .lgi { display: flex; justify-content: space-between; gap: 6px; padding: 4px 0; border-bottom: 1px solid var(--divider-color); font-variant-numeric: tabular-nums; }
@@ -825,7 +765,7 @@ class DabstracterChargerCard extends LitElement {
     .lgi i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
     .foot { margin-top: 14px; text-align: center; font-size: .78rem; color: var(--secondary-text-color); }
     .foot.err { color: var(--error-color, #ef4444); }
-    @media (prefers-reduced-motion: reduce) { .hdot.chg, .flsvg .fl { animation: none; } .flsvg .fl { stroke-dasharray: none; opacity: .7; } }
+    @media (prefers-reduced-motion: reduce) { .hdot.chg { animation: none; } }
     /* compact view */
     ha-card.cmp { padding: 14px 16px 6px; }
     .ch { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; }

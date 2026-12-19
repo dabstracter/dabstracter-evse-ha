@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.6
+
+- Charger card: new energy flow diagram.
+
 ## 0.4.5
 
 - P1 meter: export today / this month no longer drops to 0 when the meter restarts.
