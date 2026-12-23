@@ -75,6 +75,13 @@ class P1Data:
         rec = self._record("days", "today") if period == "day" else self._record("months", "month")
         return None if rec is None else round(float(rec[1]) / 1000.0, 3)
 
+    def own_use_kwh(self, period: str) -> float | None:
+        """Solar and battery energy used in the house today / this month, kWh (None without an inverter)."""
+        if not (self.energy.get("cost") or {}).get("pvKnown"):
+            return None
+        rec = self._record("days", "today") if period == "day" else self._record("months", "month")
+        return None if rec is None else round(float(rec[2]) / 1000.0, 3)
+
     def cost(self, period: str) -> float | None:
         """Cost of the grid import today / this month (meter's price setting), in Ft."""
         if not (self.energy.get("cost") or {}).get("on"):

@@ -240,6 +240,7 @@ P1_SENSORS: tuple[P1SensorDescription, ...] = (
             period=period,
             value_fn=lambda d, p=period: d.import_kwh(p),
             exists_fn=lambda d: bool(d.energy),
+            attrs_fn=lambda d, p=period: None if (own := d.own_use_kwh(p)) is None else {"own_use": own},
         )
         for name, period in (("today", "day"), ("month", "month"))
     ),
@@ -280,7 +281,7 @@ P1_SENSORS: tuple[P1SensorDescription, ...] = (
         value_fn=lambda d: d.price,
         exists_fn=lambda d: bool((d.energy.get("cost") or {}).get("on")),
         attrs_fn=lambda d: {
-            k: (d.energy.get("cost") or {}).get(k) for k in ("tier", "usedWh", "limitWh", "low", "high", "monthly")
+            k: (d.energy.get("cost") or {}).get(k) for k in ("tier", "usedWh", "limitWh", "low", "high", "monthly", "partial")
         },
     ),
     # ---- diagnostics

@@ -9,7 +9,7 @@ internet nélkül is működik. A csomagban két telefonra tervezett Lovelace k�
 
 | | |
 |---|---|
-| Verzió | 0.4.7 ([változásnapló](CHANGELOG.md)) |
+| Verzió | 0.4.8 ([változásnapló](CHANGELOG.md)) |
 | Home Assistant | 2025.1 vagy újabb (a logó megjelenítéséhez 2026.x) |
 | Töltő firmware | 2.8.76 vagy újabb (`/api/mini`) |
 | P1 mérő firmware | 0.5.65 vagy újabb |
@@ -127,6 +127,7 @@ Ami a töltőn nincs bekötve (pl. nincs P1 mérő vagy inverter), az „ismeret
 | binary_sensor | Autó csatlakoztatva | `car_connected` | EV állapot 3–6 |
 | binary_sensor | Töltési limit aktív | `limit_active` | attribútumban a limit részletei (`type`, `value`, `remainWh`, `etaS`…) |
 | binary_sensor | Célidős töltés aktív | `plan_active` | attribútumban a terv (`deadlineHm`, `etaHm`, `reachable`…) |
+| binary_sensor | Szünet | `paused` | a szünet-relé lekapcsolta a töltővezérlőt |
 | binary_sensor | Fail-safe / biztonsági leállás | `fail_safe` | diagnosztikai |
 | select | Üzemmód | `mode` | MAN / PV / PV ECO / FAST |
 | number | Max. áram | `max_current` | MAN-ban a kézi áram, más módban a felső korlát (mint a töltő +/- gombja); `minA` … telepítési max. áram (firmware 2.8.113+, különben 32 A) |
@@ -237,7 +238,10 @@ vagy elrejthető, a vizuális szerkesztőben vagy YAML-ben (`show` | `details` |
 type: custom:dabstracter-p1-card
 device_id: <P1 mérő eszköz-azonosító>   # elhagyható, ha egy P1 mérőd van
 title: Ház                               # elhagyható
-sources: show                            # napelem · ház · akku
+flow: show                               # energiafolyam (sáv vagy diagram)
+flow_view: diagram                       # diagram | bar (sáv); a kártyán átváltható, a böngésző megjegyzi
+show_car: true                           # az autó az ábrán, ha egy DABSTRACTER töltő is van a HA-ban
+sources: hide                            # napelem · ház · akku csempék
 today: show                              # mai vételezés, betáplálás, költség
 month: show                              # ugyanez a hónapra
 price: details                           # áramár és kedvezményes sáv

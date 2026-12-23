@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.8
+
+- Cards: new colors, discount band and energy flow views. Charger: pause sensor. Fixes.
+
 ## 0.4.7
 
 - P1 meter card: energy flow diagram.

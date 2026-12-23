@@ -59,6 +59,12 @@ BINARY_SENSORS: tuple[DabBinaryDescription, ...] = (
         value_fn=lambda d: bool(d.status_path("plan", "active")),
     ),
     DabBinaryDescription(
+        key="paused",
+        translation_key="paused",
+        # the pause relay (Shelly or the board's own) has cut the power of the charge controller
+        value_fn=lambda d: bool(d.mini["paused"]) if "paused" in d.mini else None,
+    ),
+    DabBinaryDescription(
         key="fail_safe",
         translation_key="fail_safe",
         device_class=BinarySensorDeviceClass.PROBLEM,

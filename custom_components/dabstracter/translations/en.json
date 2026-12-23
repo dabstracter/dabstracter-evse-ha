@@ -294,6 +294,9 @@
       "plan_active": {
         "name": "Target-time charging active"
       },
+      "paused": {
+        "name": "Paused"
+      },
       "fail_safe": {
         "name": "Fail-safe / safety stop"
       },

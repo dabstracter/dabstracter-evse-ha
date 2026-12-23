@@ -35,6 +35,7 @@ from .const import (
 )
 from .coordinator import DabstracterConfigEntry, DabstracterCoordinator
 from .p1_coordinator import P1Coordinator
+from .entity import track_firmware
 from .helpers import run_api
 from .mqtt_check import async_track_mqtt_duplicate
 from .session import new_session, release_session
@@ -226,6 +227,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: DabstracterConfigEntry) 
     entry.runtime_data = coordinator
     entry.async_on_unload(lambda: release_session(session))  # HA does it too; explicit is safe
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    track_firmware(hass, entry, coordinator)
     async_track_mqtt_duplicate(hass, entry)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True
@@ -248,6 +250,7 @@ async def _async_setup_p1(hass: HomeAssistant, entry: DabstracterConfigEntry, se
     entry.runtime_data = coordinator
     entry.async_on_unload(lambda: release_session(session))  # HA does it too; explicit is safe
     await hass.config_entries.async_forward_entry_setups(entry, P1_PLATFORMS)
+    track_firmware(hass, entry, coordinator)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True
 

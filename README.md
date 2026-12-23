@@ -9,7 +9,7 @@ offline. The package includes two phone-first Lovelace cards (`dabstracter-charg
 
 | | |
 |---|---|
-| Version | 0.4.7 ([changelog](CHANGELOG.md)) |
+| Version | 0.4.8 ([changelog](CHANGELOG.md)) |
 | Home Assistant | 2025.1 or newer (logo display needs 2026.x) |
 | Charger firmware | 2.8.76 or newer (`/api/mini`) |
 | P1 meter firmware | 0.5.65 or newer |
@@ -124,6 +124,7 @@ Inputs that are not wired on the charger (e.g. no P1 meter or inverter) stay “
 | binary_sensor | Car connected | `car_connected` | EV status 3–6 |
 | binary_sensor | Charge limit active | `limit_active` | limit details in attributes |
 | binary_sensor | Deadline plan active | `plan_active` | plan details in attributes |
+| binary_sensor | Paused | `paused` | the pause relay has cut the charge controller's power |
 | binary_sensor | Fail-safe | `fail_safe` | diagnostic |
 | select | Mode | `mode` | MAN / PV / PV ECO / FAST |
 | number | Max current | `max_current` | manual current in MAN, upper cap otherwise; `minA` … installation max (firmware 2.8.113+, else 32 A) |
@@ -234,7 +235,10 @@ or hidden, in the visual editor or in YAML (`show` | `details` | `hide`):
 type: custom:dabstracter-p1-card
 device_id: <P1 meter device id>   # optional if you have only one P1 meter
 title: House                       # optional
-sources: show                      # solar · house · battery
+flow: show                         # energy flow (bar or diagram)
+flow_view: diagram                 # diagram | bar; switchable on the card, remembered in the browser
+show_car: true                     # the car in the flow when HA has one DABSTRACTER charger too
+sources: hide                      # solar · house · battery tiles
 today: show                        # import, export, cost today
 month: show                        # the same for this month
 price: details                     # electricity price and discount band

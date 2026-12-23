@@ -294,6 +294,9 @@
       "plan_active": {
         "name": "Célidős töltés aktív"
       },
+      "paused": {
+        "name": "Szünet"
+      },
       "fail_safe": {
         "name": "Fail-safe / biztonsági leállás"
       },

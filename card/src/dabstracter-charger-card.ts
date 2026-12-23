@@ -4,11 +4,15 @@
 // total kWh, energy flow as bar or diagram, and a "last update" footer. Entities are found by
 // device + translation_key of the dabstracter integration; each one can be overridden in the editor.
 import { LitElement, html, css, unsafeCSS, nothing, type PropertyValues, type TemplateResult } from "lit";
-import "./dabstracter-p1-card";
+import "./dabstracter-p1-card";  // the P1 meter card ships in the same file
 import { ICON_CSS } from "./icons";
-import { flowScene, FLOW_SCENE_CSS } from "./flow_scene";  // the P1 meter card ships in the same file
+import { flowScene, FLOW_SCENE_CSS, type FlowPower, type FlowToday } from "./flow_scene";
+import { flowBars, flowParts, flowSwitch, FLOW_BAR_CSS, type FlowPart } from "./flow_bar";
+import { bandBar, BAND_CSS } from "./band_bar";
+import { C, bandColor } from "./colors";
+import { homeMeterDay } from "./home_day";
 
-const VERSION = "0.4.7";
+const VERSION = "0.4.8";
 
 type HassEntity = { entity_id: string; state: string; attributes: Record<string, any> };
 type EntReg = { entity_id: string; device_id?: string; platform?: string; translation_key?: string };
@@ -74,7 +78,6 @@ const PLAN_KWH = [10, 20, 30];
 const PLAN_TIMES = ["06:00", "07:00", "08:00"];
 const FLOW_VIEW_KEY = "dabstracter-flow-view";
 
-const C = { pv: "#facc15", grid: "#3b82f6", house: "#2dd4bf", bat: "#22c55e", ev: "#a78bfa", exp: "#38bdf8" };
 
 const I18N: Record<string, Record<string, string>> = {
   en: {
@@ -154,10 +157,6 @@ const num = (s?: HassEntity): number | null => {
   const v = Number(s.state);
   return Number.isFinite(v) && s.state !== "" ? v : null;
 };
-
-function bandColor(p: number): string {
-  return p > 100 ? "#ef4444" : p >= 90 ? "#f97316" : p >= 75 ? "#eab308" : "#10b981";
-}
 
 function fmtW(w: number, loc: string): string {
   if (Math.abs(w) >= 1000) return `${(w / 1000).toLocaleString(loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kW`;
@@ -490,19 +489,11 @@ class DabstracterChargerCard extends LitElement {
   }
 
   private _band(loc: string) {
-    const used = this.s("band"), limit = num(this.s("band_limit"));
-    const u = num(used);
+    const used = this.s("band"), limit = num(this.s("band_limit")), u = num(used);
     if (u == null || !limit) return nothing;
-    const p = (u / limit) * 100;
-    const tier = used?.attributes.tier as string | undefined;
-    const price = this.s("price");
-    const priceTxt = price && num(price) != null ? `${num(price)!.toLocaleString(loc, { maximumFractionDigits: 2 })} ${price.attributes.unit_of_measurement || ""}` : "";
-    return html`<div class="sec band">
-      <div class="bh"><span><b>${this.t("band")}</b></span>
-        ${tier ? html`<span class="bp ${tier === "high" ? "high" : "low"}">${this.t(tier === "high" ? "high" : "low")}${priceTxt ? " · " + priceTxt : ""}</span>` : nothing}</div>
-      <div class="bm"><i style="width:${Math.min(100, p).toFixed(1)}%;background:${bandColor(p)}"></i></div>
-      <div class="bs">${u.toLocaleString(loc, { maximumFractionDigits: 0 })} / ${limit.toLocaleString(loc, { maximumFractionDigits: 0 })} kWh · ${p.toLocaleString(loc, { maximumFractionDigits: 0 })} %${p > 100 ? " · " + this.t("over") : ""}</div>
-    </div>`;
+    const a = used!.attributes;
+    return html`<div class="sec">${bandBar({ usedKwh: u, limitKwh: limit, monthly: a.monthly, partial: a.partial, tier: a.tier, price: num(this.s("price")) },
+      lang(this.hass), loc)}</div>`;
   }
 
   private _stats(loc: string) {
@@ -517,53 +508,24 @@ class DabstracterChargerCard extends LitElement {
   private _flow(loc: string, evW: number | null) {
     const pv = num(this.s("pv")), grid = num(this.s("grid")), house = num(this.s("house")), bat = num(this.s("battery"));
     if (pv == null && grid == null) return nothing;
-    const soc = num(this.s("soc"));
-    const socTxt = soc != null ? ` ${Math.round(soc)}%` : "";
-    type Part = { w: number; c: string; label: string };
-    const src: Part[] = [], dst: Part[] = [];
-    if (pv && pv > 0) src.push({ w: pv, c: C.pv, label: this.t("pv") });
-    if (grid && grid > 0) src.push({ w: grid, c: C.grid, label: this.t("grid") });
-    if (bat && bat > 0) src.push({ w: bat, c: C.bat, label: this.t("battery") + socTxt });
-    if (evW && evW > 0) dst.push({ w: evW, c: C.ev, label: this.t("ev") });
-    if (house && house > 0) dst.push({ w: house, c: C.house, label: this.t("house") });
-    if (bat && bat < 0) dst.push({ w: -bat, c: C.bat, label: this.t("charge") + socTxt });
-    if (grid && grid < 0) dst.push({ w: -grid, c: C.grid, label: this.t("export") });
-    const sIn = src.reduce((a, b) => a + b.w, 0), sOut = dst.reduce((a, b) => a + b.w, 0);
-    const total = Math.max(sIn, sOut, 1);
-
-    // Wide slice (>= 28 %): bracket with name + value; medium (>= 12 %): value inside the bar;
-    // narrow: colour only. Every slice is listed in the legend below with the same colour dot.
-    const row = (parts: Part[], pos: "top" | "bot") => html`<div class="flbr ${pos}">${parts.map((x) => {
-      const style = `width:${(x.w / total) * 100}%;color:${x.c}`;
-      if (x.w / total < 0.28) return html`<div class="bk" style=${style}></div>`;
-      const lbl = html`<span>${x.label} ${fmtW(x.w, loc)}</span>`;
-      return html`<div class="bk" style=${style}>${pos === "top" ? html`${lbl}<i></i>` : html`<i></i>${lbl}`}</div>`;
-    })}</div>`;
-    const bar = (parts: Part[]) => html`<div class="flbar">${parts.map((x) => {
-      const f = x.w / total;
-      return html`<i style="width:${f * 100}%;background:${x.c}">${f >= 0.12 && f < 0.28 ? html`<span>${fmtW(x.w, loc)}</span>` : nothing}</i>`;
-    })}</div>`;
-    const legend = (title: string, parts: Part[], sum: number) => html`<div class="lg"><div class="lgh"><b>${title}</b><b>${fmtW(sum, loc)}</b></div>
+    const l = lang(this.hass), stale = !!(this._link && !this._link.ok);
+    const P: FlowPower = { grid, pv, bat, soc: num(this.s("soc")), ev: evW ?? 0, house };
+    const { src, dst } = flowParts(P, l);
+    const legend = (title: string, parts: FlowPart[]) => html`<div class="lg"><div class="lgh"><b>${title}</b><b>${fmtW(parts.reduce((a, b) => a + b.w, 0), loc)}</b></div>
       ${parts.map((x) => html`<div class="lgi"><span><i style="background:${x.c}"></i>${x.label}</span><b>${fmtW(x.w, loc)}</b></div>`)}</div>`;
-
     return html`<div class="sec">
-      <div class="flh"><div class="h2">${this.t("flow")}</div>
-        <div class="flseg">${(["bar", "diagram"] as const).map((v) => html`<button class="${this._view === v ? "on" : ""}" @click=${() => this._setView(v)}>${this.t(v)}</button>`)}</div></div>
-      ${this._view === "diagram"
-        ? this._diagram(loc, { pv, grid, house, bat, ev: evW, soc })
-        : html`${row(src, "top")}${bar(src)}<div class="gap"></div>${bar(dst)}${row(dst, "bot")}`}
-      <div class="lgs">${legend(this.t("sources"), src, sIn)}${legend(this.t("loads"), dst, sOut)}</div>
+      <div class="flh"><div class="h2">${this.t("flow")}</div>${flowSwitch(this._view, l, (v) => this._setView(v))}</div>
+      ${this._view === "diagram" ? flowScene(P, this._day(), l, loc, stale) : flowBars(P, l, loc, num(this.s("price")), stale)}
+      <div class="lgs">${legend(this.t("sources"), src)}${legend(this.t("loads"), dst)}</div>
     </div>`;
   }
 
-  // The portal's shared energy flow scene (flow_scene.ts): sun, pylon, house, battery, car.
-  private _diagram(loc: string, v: { pv: number | null; grid: number | null; house: number | null; bat: number | null; ev: number | null; soc: number | null }) {
-    const today = num(this.s("today"));
-    return flowScene(
-      { grid: v.grid, pv: v.pv, bat: v.bat, soc: v.soc, ev: v.ev ?? 0, house: v.house },
-      today != null ? { ev: today * 1000 } : null,
-      lang(this.hass), loc, !!(this._link && !this._link.ok),
-    );
+  /** Today's kWh for the diagram: the car from the charger, grid and house from the home's P1 meter. */
+  private _day(): FlowToday | null {
+    const kwh = num(this.s("today")), ev = kwh != null ? kwh * 1000 : null;
+    const m = this.hass ? homeMeterDay(this.hass) : null;
+    if (ev == null && !m) return null;
+    return { ev, gridIn: m?.gridIn, gridOut: m?.gridOut, houseNoEv: m?.house != null && ev != null ? Math.max(0, m.house - ev) : null };
   }
 
   // ------------------------------------------------------------------ compact view
@@ -671,7 +633,7 @@ class DabstracterChargerCard extends LitElement {
       : html`<div class="foot err">${this.t("offline", { t: ago })}</div>`;
   }
 
-  static styles = [unsafeCSS(ICON_CSS), unsafeCSS(FLOW_SCENE_CSS), css`
+  static styles = [unsafeCSS(ICON_CSS), unsafeCSS(FLOW_SCENE_CSS), unsafeCSS(FLOW_BAR_CSS), unsafeCSS(BAND_CSS), css`
     :host { --dab-green: #10b981; --dab-red: #f87171; --dab-amber: #f59e0b; --dab-accent: var(--primary-color, #38bdf8); }
     ha-card { padding: 16px; }
     .title { font-size: 1.1rem; font-weight: 700; margin-bottom: 8px; }
@@ -729,13 +691,6 @@ class DabstracterChargerCard extends LitElement {
     .chip.on { background: var(--dab-accent); border-color: transparent; color: var(--text-primary-color, #05131f); }
     .row2 { display: flex; gap: 8px; }
     .row2 .btn { flex: 1; }
-    .band .bh { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .875rem; }
-    .band .bp { font-size: .78rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
-    .band .bp.low { background: rgba(16,185,129,.15); color: var(--dab-green); border: 1px solid rgba(16,185,129,.4); }
-    .band .bp.high { background: rgba(245,158,11,.15); color: var(--dab-amber); border: 1px solid rgba(245,158,11,.45); }
-    .band .bm { height: 12px; border-radius: 999px; background: rgba(128,128,128,.15); overflow: hidden; margin-top: 8px; }
-    .band .bm i { display: block; height: 100%; border-radius: 999px; transition: width .4s, background .4s; }
-    .band .bs { font-size: .85rem; color: var(--secondary-text-color); margin-top: 6px; font-variant-numeric: tabular-nums; }
     .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
     .st { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 12px; background: rgba(128,128,128,.08); min-width: 0; }
     .st span { font-size: .78rem; color: var(--secondary-text-color); }
@@ -743,24 +698,10 @@ class DabstracterChargerCard extends LitElement {
     .st small { font-size: .75rem; font-weight: 600; color: var(--secondary-text-color); }
     .flh { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
     .flh .h2 { margin: 0; }
-    .flseg { display: inline-flex; gap: 3px; padding: 3px; border-radius: 10px; border: 1px solid var(--divider-color); }
-    .flseg button { border: 0; background: none; color: var(--primary-text-color); font: inherit; font-size: .8rem; font-weight: 700; padding: 5px 12px; border-radius: 7px; cursor: pointer; min-height: 32px; }
-    .flseg button.on { background: var(--dab-accent); color: var(--text-primary-color, #05131f); }
-    .flbar { display: flex; height: 22px; border-radius: 8px; overflow: hidden; background: rgba(128,128,128,.12); }
-    .flbar i { display: flex; align-items: center; justify-content: center; height: 100%; min-width: 4px; overflow: hidden; font-style: normal; transition: width .5s; }
-    .flbar i + i { border-left: 2px solid var(--card-background-color, var(--ha-card-background, #1c1c1c)); }
-    .flbar i span { font-size: .72rem; font-weight: 800; color: #05131f; white-space: nowrap; padding: 0 3px; font-variant-numeric: tabular-nums; }
-    .gap { height: 4px; }
-    .flbr { display: flex; min-height: 24px; }
-    .flbr.top { align-items: flex-end; }
-    .flbr .bk { display: flex; flex-direction: column; min-width: 4px; transition: width .5s; }
-    .flbr .bk i { display: block; height: 6px; border: 2px solid; margin: 0 2px; }
-    .flbr.top .bk i { border-bottom: 0; border-radius: 6px 6px 0 0; }
-    .flbr.bot .bk i { border-top: 0; border-radius: 0 0 6px 6px; }
-    .flbr .bk span { font-size: .78rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; padding: 2px 0; font-variant-numeric: tabular-nums; }
     .lgs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; margin-top: 10px; font-size: .82rem; }
     .lgh { display: flex; justify-content: space-between; border-bottom: 1px solid var(--divider-color); padding-bottom: 3px; }
     .lgi { display: flex; justify-content: space-between; gap: 6px; padding: 4px 0; border-bottom: 1px solid var(--divider-color); font-variant-numeric: tabular-nums; }
+    .lgi b { white-space: nowrap; }
     .lgi span { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .lgi i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
     .foot { margin-top: 14px; text-align: center; font-size: .78rem; color: var(--secondary-text-color); }

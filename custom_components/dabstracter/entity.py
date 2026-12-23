@@ -2,12 +2,31 @@
 
 from __future__ import annotations
 
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo, format_mac
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN, MANUFACTURER, MODEL, P1_MODEL
 from .coordinator import DabstracterCoordinator
 from .p1_coordinator import P1Coordinator
+
+
+@callback
+def track_firmware(hass: HomeAssistant, entry: ConfigEntry, coordinator: DabstracterCoordinator | P1Coordinator) -> None:
+    """Keep the device page's firmware version current after an update of the device (DeviceInfo is read once)."""
+    uid = entry.unique_id or entry.entry_id
+
+    @callback
+    def _update() -> None:
+        fw = coordinator.data.firmware if coordinator.data else None
+        registry = dr.async_get(hass)
+        for device in dr.async_entries_for_config_entry(registry, entry.entry_id):
+            if fw and (DOMAIN, uid) in device.identifiers and device.sw_version != fw:
+                registry.async_update_device(device.id, sw_version=fw)
+
+    entry.async_on_unload(coordinator.async_add_listener(_update))
 
 
 class DabstracterEntity(CoordinatorEntity[DabstracterCoordinator]):
@@ -21,13 +40,12 @@ class DabstracterEntity(CoordinatorEntity[DabstracterCoordinator]):
         uid = coordinator.config_entry.unique_id or coordinator.config_entry.entry_id
         self._attr_unique_id = f"{uid}_{key}"
         data = coordinator.data
-        fw = (data.status.get("health") or {}).get("firmware") or data.mini.get("fw")
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, uid)},
             manufacturer=MANUFACTURER,
             model=MODEL,
             name=f"DABSTRACTER {(data.status.get('wifi') or {}).get('host') or coordinator.api.host}",
-            sw_version=fw,
+            sw_version=data.firmware,
             hw_version=(data.status.get("health") or {}).get("board"),
             configuration_url=coordinator.api.base_url,
             # firmware 2.8.110+ reports the MAC: lets HA link the device to its network entry

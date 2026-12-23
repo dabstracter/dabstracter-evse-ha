@@ -27,6 +27,7 @@ from .const import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+BAND_HOLD = timedelta(hours=1)
 
 # runtime_data: DabstracterCoordinator for a charger, P1Coordinator for a P1 meter
 type DabstracterConfigEntry = ConfigEntry[DabstracterCoordinator | P1Coordinator]
@@ -39,6 +40,8 @@ class DabstracterData:
     mini: dict[str, Any] = field(default_factory=dict)
     status: dict[str, Any] = field(default_factory=dict)
     energy: dict[str, Any] = field(default_factory=dict)
+    # bandUsedWh kept over a short P1 outage of the charger (see _hold_band), None: as sent
+    band_hold: float | None = None
 
     # ---- helpers used by the entities
     def status_path(self, *keys: str) -> Any:
@@ -88,7 +91,14 @@ class DabstracterData:
             for key in ("tier", "price"):
                 if key in self.mini:
                     cost[key] = self.mini[key]
+        if self.band_hold is not None:
+            cost["usedWh"] = self.band_hold
         return cost
+
+    @property
+    def firmware(self) -> str | None:
+        """Firmware version (/api/mini is polled more often than /api/status)."""
+        return self.mini.get("fw") or (self.status.get("health") or {}).get("firmware")
 
     @property
     def mac(self) -> str | None:
@@ -118,6 +128,8 @@ class DabstracterCoordinator(DataUpdateCoordinator[DabstracterData]):
         self._status_at: datetime | None = None
         self._energy_at: datetime | None = None
         self._force_slow = False
+        self._band_wh: float | None = None  # last accepted band value
+        self._band_dip: datetime | None = None  # since when the charger sends less
         self._fails = 0  # consecutive polls without an answer
         self.last_ok: datetime | None = None  # time of the last successful poll (card footer)
         # target-time charging draft, set by the plan number / time entities (restored on restart)
@@ -127,6 +139,22 @@ class DabstracterCoordinator(DataUpdateCoordinator[DabstracterData]):
     def force_full_refresh(self) -> None:
         """Fetch /api/status and /api/energy on the next poll too (after a command)."""
         self._force_slow = True
+
+    def _hold_band(self, raw: Any, now: datetime) -> float | None:
+        """Without P1 data the charger falls back to its own import counter, a few kWh below the meter's, and
+        jumps back when the meter answers. Keep the higher value over such a dip; a drop over 10 % is a new
+        period (the recorder's rule too), a dip longer than BAND_HOLD is a real correction."""
+        if raw is None:
+            return None
+        used = float(raw)
+        held = self._band_wh
+        if held is not None and held * 0.9 <= used < held:
+            self._band_dip = self._band_dip or now
+            if now - self._band_dip < BAND_HOLD:
+                return held
+        self._band_wh = used
+        self._band_dip = None
+        return None
 
     async def _async_update_data(self) -> DabstracterData:
         now = dt_util.utcnow()
@@ -163,4 +191,5 @@ class DabstracterCoordinator(DataUpdateCoordinator[DabstracterData]):
             raise UpdateFailed(str(err)) from err
         self._fails = 0
         self.last_ok = dt_util.utcnow()
+        data.band_hold = self._hold_band(data.cost.get("usedWh"), now)
         return data

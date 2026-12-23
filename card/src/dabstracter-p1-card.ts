@@ -4,7 +4,11 @@
 // Icons: the line icon set of the DABSTRACTER portal. Entities are found by device + translation_key.
 import { LitElement, html, css, unsafeCSS, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { icon, ICON_CSS } from "./icons";
-import { flowScene, FLOW_SCENE_CSS } from "./flow_scene";
+import { flowScene, FLOW_SCENE_CSS, type FlowPower } from "./flow_scene";
+import { flowBars, flowSwitch, FLOW_BAR_CSS, type FlowView } from "./flow_bar";
+import { bandBar, BAND_CSS } from "./band_bar";
+import { C } from "./colors";
+import { homeCar, meterDay } from "./home_day";
 
 type HassEntity = { entity_id: string; state: string; attributes: Record<string, any> };
 type EntReg = { entity_id: string; device_id?: string; platform?: string; translation_key?: string };
@@ -28,9 +32,10 @@ interface P1Config extends Partial<Record<Section, Place>> {
   device_id?: string;
   title?: string;
   show_cost?: boolean;
+  show_car?: boolean;
+  flow_view?: FlowView;
 }
 
-const C = { pv: "#facc15", grid: "#3b82f6", house: "#2dd4bf", bat: "#22c55e", exp: "#38bdf8" };
 const OPEN_KEY = "dabstracter-p1-details-open";
 
 const I18N: Record<string, Record<string, string>> = {
@@ -41,7 +46,7 @@ const I18N: Record<string, Record<string, string>> = {
     missing: "Pick the DABSTRACTER P1 meter in the card editor.", device: "P1 meter", title: "Title",
     today: "Today", month: "This month", in: "Import", out: "Export", cost: "Cost", price: "Electricity price",
     low: "low price", high: "high price", band: "Discount band", details: "Details", less: "Less",
-    flow: "Energy flow", sources: "Solar · house · battery", totals: "Lifetime totals", show_cost: "Show cost",
+    flow: "Energy flow", sources: "Solar · house · battery", totals: "Lifetime totals", show_cost: "Show cost", show_car: "Show the car (charger)", flow_view: "Energy flow view", bar: "Bar", diagram: "Diagram",
     show: "Show", hide: "Hide", fold: "Under Details", partial: "since the start of Home Assistant",
     updated: "Updated {t} ago", offline: "No connection to the meter · last data {t} ago", now: "just now",
     s: "{n} s", m: "{n} min", h: "{h} h {m} min",
@@ -53,7 +58,7 @@ const I18N: Record<string, Record<string, string>> = {
     missing: "Válaszd ki a DABSTRACTER P1 mérőt a kártya-szerkesztőben.", device: "P1 mérő", title: "Cím",
     today: "Ma", month: "E hónap", in: "Vétel", out: "Betáp.", cost: "Költség", price: "Áramár",
     low: "kedvezményes ár", high: "magas ár", band: "Kedvezményes sáv", details: "Részletek", less: "Kevesebb",
-    flow: "Energiafolyam", sources: "Napelem · ház · akku", totals: "Összesítők (mérőállás)", show_cost: "Költség mutatása",
+    flow: "Energiafolyam", sources: "Napelem · ház · akku", totals: "Összesítők (mérőállás)", show_cost: "Költség mutatása", show_car: "Autó mutatása (töltő)", flow_view: "Energiafolyam nézet", bar: "Sáv", diagram: "Diagram",
     show: "Látszik", hide: "Rejtve", fold: "Részletek alatt", partial: "a Home Assistant indulása óta",
     updated: "Frissítve {t}", offline: "Nincs kapcsolat a mérővel · utolsó adat {t}", now: "most",
     s: "{n} mp-e", m: "{n} perce", h: "{h} ó {m} perce",
@@ -93,11 +98,17 @@ function fmtKwh(v: number, loc: string): string {
 function readOpen(): boolean { try { return localStorage.getItem(OPEN_KEY) === "1"; } catch { return false; } }
 function saveOpen(v: boolean) { try { localStorage.setItem(OPEN_KEY, v ? "1" : "0"); } catch { /* private mode */ } }
 
+const VIEW_KEY = "dabstracter-p1-flow-view";
+function readView(): FlowView | null {
+  try { const v = localStorage.getItem(VIEW_KEY); return v === "bar" || v === "diagram" ? v : null; } catch { return null; }
+}
+function saveView(v: FlowView) { try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode */ } }
+
 type Ents = Record<string, string | undefined>;
 
 class DabstracterP1Card extends LitElement {
   static properties = {
-    hass: { attribute: false }, _config: { state: true }, _link: { state: true }, _tick: { state: true }, _open: { state: true },
+    hass: { attribute: false }, _config: { state: true }, _link: { state: true }, _tick: { state: true }, _open: { state: true }, _view: { state: true },
   };
 
   hass?: Hass;
@@ -105,6 +116,7 @@ class DabstracterP1Card extends LitElement {
   _link: { ok: boolean; last: number | null } | null = null;
   _tick = 0;
   _open = false;
+  _view: FlowView = "diagram";
   private _e: Ents = {};
   private _ph: { p?: string; a?: string; v?: string }[] = [];
   private _deviceId?: string;
@@ -118,6 +130,7 @@ class DabstracterP1Card extends LitElement {
     if (!config) throw new Error("Invalid configuration");
     this._config = { show_cost: true, ...config };
     this._open = readOpen();
+    this._view = readView() ?? config.flow_view ?? "diagram";
   }
 
   private place(s: Section): Place { return this._config?.[s] ?? DEFAULTS[s]; }
@@ -239,19 +252,23 @@ class DabstracterP1Card extends LitElement {
       <i style="left:${grid > 0 ? 50 - f : 50}%;width:${f}%;background:${grid > 0 ? C.grid : C.exp}"></i><b></b></div>`;
   }
 
-  /** The portal's energy flow scene (sun, pylon, house, battery); drawn only with solar, battery or house data. */
+  /** The portal's energy flow, as bar or diagram; drawn only with solar, battery or house data. */
   private _flow(loc: string, stale: boolean) {
     const has = (k: string) => !!this._e[k];
     if (!has("pv_power") && !has("house_power") && !has("battery_power") && !has("battery_soc")) return nothing;
-    const val = (k: string) => (has(k) ? this.n(k) : null);
     // a present entity with no value yet still draws its node (0), a missing one leaves it out
     const node = (k: string) => (has(k) ? this.n(k) ?? 0 : null);
-    const imp = this.n("import_today"), exp = this.n("export_today");
-    const today = imp != null ? { gridIn: imp * 1000, gridOut: exp != null ? exp * 1000 : null } : null;
-    return html`<div class="sec flow">${flowScene({
-      grid: this.n("grid_power"), pv: node("pv_power"), bat: node("battery_power"), soc: val("battery_soc"),
-      ev: null, house: val("house_power"),
-    }, today, lang(this.hass), loc, stale)}</div>`;
+    // the home's charger: the meter's house figures include the car
+    const car = this._config!.show_car !== false ? homeCar(this.hass!) : null;
+    const house = this.n("house_power"), day = meterDay(this.hass!, this._deviceId!);
+    const P: FlowPower = { grid: this.n("grid_power"), pv: node("pv_power"), bat: node("battery_power"), soc: this.n("battery_soc"),
+      ev: car ? car.w : null, house: house != null ? Math.max(0, house - (car?.w ?? 0)) : null };
+    const D = { ...day, ev: car?.day, houseNoEv: car?.day != null && day.house != null ? Math.max(0, day.house - car.day) : null };
+    const l = lang(this.hass);
+    return html`<div class="sec flow">
+      <div class="flh"><span class="ph2">${icon("flow")}<span>${this.t("flow")}</span></span>
+        ${flowSwitch(this._view, l, (v) => { this._view = v; saveView(v); })}</div>
+      ${this._view === "diagram" ? flowScene(P, D, l, loc, stale) : flowBars(P, l, loc, this.n("price"), stale)}</div>`;
   }
 
   private _sources(loc: string) {
@@ -303,16 +320,14 @@ class DabstracterP1Card extends LitElement {
     if (!st || price == null) return nothing;
     const a = st.attributes;
     const used = Number(a.usedWh), limit = Number(a.limitWh);
-    const pct = limit > 0 && Number.isFinite(used) ? (used / limit) * 100 : null;
-    const color = pct == null ? C.grid : pct > 100 ? "#ef4444" : pct >= 90 ? "#f97316" : pct >= 75 ? "#eab308" : "#10b981";
     return html`<div class="sec">
       <div class="prow">
         <span class="ph2">${icon("tag")}<span>${this.t("price")}</span></span>
         <b>${price.toLocaleString(loc, { maximumFractionDigits: 1 })}<small> Ft/kWh</small></b>
         ${a.tier ? html`<span class="tier ${a.tier === "high" ? "high" : "low"}">${this.t(a.tier === "high" ? "high" : "low")}</span>` : nothing}
       </div>
-      ${pct != null ? html`<div class="band"><i style="width:${Math.min(100, pct).toFixed(1)}%;background:${color}"></i></div>
-        <div class="bs">${this.t("band")}: ${Math.round(used / 1000).toLocaleString(loc)} / ${Math.round(limit / 1000).toLocaleString(loc)} kWh · ${Math.round(pct)} %</div>` : nothing}
+      ${limit > 0 && Number.isFinite(used) ? html`<div class="pband">${bandBar({ usedKwh: used / 1000, limitKwh: limit / 1000, monthly: a.monthly,
+        partial: a.partial, tier: a.tier }, lang(this.hass), loc)}</div>` : nothing}
     </div>`;
   }
 
@@ -369,7 +384,7 @@ class DabstracterP1Card extends LitElement {
       : html`<div class="foot err">${icon("wifi-off")} ${this.t("offline", { t: ago })}</div>`;
   }
 
-  static styles = [unsafeCSS(ICON_CSS), unsafeCSS(FLOW_SCENE_CSS), css`
+  static styles = [unsafeCSS(ICON_CSS), unsafeCSS(FLOW_SCENE_CSS), unsafeCSS(FLOW_BAR_CSS), unsafeCSS(BAND_CSS), css`
     :host { --dab-accent: var(--primary-color, #38bdf8); }
     ha-card { display: block; padding: 14px 16px 10px; overflow: hidden; position: relative; }
     ha-card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 96px; pointer-events: none; opacity: .5;
@@ -423,10 +438,7 @@ class DabstracterP1Card extends LitElement {
     .prow > b small { font-size: .72rem; color: var(--secondary-text-color); font-weight: 600; }
     .tier { font-size: .72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
     .tier.low { background: rgba(16,185,129,.15); color: #10b981; }
-    .tier.high { background: rgba(239,68,68,.14); color: #ef4444; }
-    .band { height: 6px; border-radius: 999px; background: rgba(128,128,128,.16); overflow: hidden; margin-top: 8px; }
-    .band i { display: block; height: 100%; border-radius: 999px; }
-    .bs { font-size: .72rem; color: var(--secondary-text-color); margin-top: 3px; font-variant-numeric: tabular-nums; }
+    .tier.high { background: rgba(249,115,22,.15); color: ${unsafeCSS(C.over)}; }
     .phr { display: grid; grid-template-columns: 24px 1fr auto; grid-template-rows: auto auto; column-gap: 10px; align-items: center; margin-top: 8px; }
     .phn { font-weight: 700; font-size: .8rem; color: var(--secondary-text-color); grid-row: span 2; }
     .phb { height: 7px; border-radius: 999px; background: rgba(128,128,128,.16); overflow: hidden; }
@@ -441,7 +453,8 @@ class DabstracterP1Card extends LitElement {
     .more .chev.up { transform: rotate(-90deg); }
     .more:focus-visible { outline: 2px solid var(--dab-accent); outline-offset: 2px; border-radius: 8px; }
     .fold > :first-child { margin-top: 0; }
-    .flow { padding-top: 6px; }
+    .flh { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .pband { margin-top: 8px; }
     .foot { margin-top: 8px; font-size: .72rem; color: var(--secondary-text-color); text-align: center; }
     .foot.err { color: var(--error-color, #ef4444); }
     @media (max-width: 380px) { .hpow { font-size: 2.1rem; } .pc b { font-size: .98rem; } .tv { font-size: 1rem; } ha-card { padding: 12px 12px 8px; } }
@@ -466,6 +479,9 @@ class DabstracterP1CardEditor extends LitElement {
       { name: "title", selector: { text: {} } },
       ...SECTIONS.map(place),
       { name: "show_cost", selector: { boolean: {} } },
+      { name: "show_car", selector: { boolean: {} } },
+      { name: "flow_view", selector: { select: { mode: "dropdown", options: [
+        { value: "diagram", label: this.t("diagram") }, { value: "bar", label: this.t("bar") }] } } },
     ];
   }
 
@@ -473,7 +489,7 @@ class DabstracterP1CardEditor extends LitElement {
 
   protected render() {
     if (!this.hass || !this._config) return nothing;
-    const data = { ...DEFAULTS, show_cost: true, ...this._config };
+    const data = { ...DEFAULTS, show_cost: true, show_car: true, flow_view: "diagram", ...this._config };
     return html`<ha-form .hass=${this.hass} .data=${data} .schema=${this._schema} .computeLabel=${this._label}
       @value-changed=${this._changed}></ha-form>`;
   }
@@ -484,6 +500,8 @@ class DabstracterP1CardEditor extends LitElement {
     // keep the YAML short: drop values equal to the default
     for (const s of SECTIONS) if (config[s] === DEFAULTS[s]) delete config[s];
     if (config.show_cost !== false) delete config.show_cost;
+    if (config.show_car !== false) delete config.show_car;
+    if (config.flow_view !== "bar") delete config.flow_view;
     this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
   }
 }

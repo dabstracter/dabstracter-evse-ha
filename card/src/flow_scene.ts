@@ -96,7 +96,7 @@ export function flowScene(P: FlowPower, D: FlowToday | null, lang: string, loc: 
         <rect class="win" x="258" y="102" width="48" height="14" rx="1.5"/><path class="mul" d="M274,102 v14 M290,102 v14"/>
         <rect class="sh" x="300" y="144" width="12" height="26" rx="1.5"/>
         <text class="v" x="263" y="151">${kw(hasEv ? houseNoEv : houseAll)}</text><text class="lb" x="270" y="84">${t("house")}</text>
-        <text class="td" x="270" y="70">${dk(hasEv ? wh("houseNoEv") : wh("house"))}</text></g>
+        <text class="td" x="270" y="70">${dk(hasEv ? wh("houseNoEv") ?? wh("house") : wh("house"))}</text></g>
       ${hasBat ? svg`<g class="fsnode bt${b != null && b < -20 ? " chg on" : b != null && b > 20 ? " on" : ""}">
         <rect class="sh" x="194" y="208" width="6" height="16" rx="2"/><rect class="sh" x="126" y="196" width="68" height="40" rx="7"/>
         <rect class="bfill" x="130" y="200" width=${(60 * soc / 100).toFixed(1)} height="32" rx="4"/>
@@ -118,10 +118,10 @@ export const FLOW_SCENE_CSS = `
   .fssvg .fl { fill: none; stroke: rgba(128,128,128,.18); stroke-width: 2; stroke-linecap: round; }
   .fssvg .fl.on { stroke-dasharray: 5 7; animation: fsdash var(--fsdur, 0.9s) linear infinite; }
   .fssvg .fl.on.rev { animation-direction: reverse; }
-  .fssvg .fl.on.pv { stroke: #facc15; } .fssvg .fl.on.gr { stroke: #3b82f6; } .fssvg .fl.on.bt { stroke: #10b981; } .fssvg .fl.on.ev { stroke: #a78bfa; }
+  .fssvg .fl.on.pv { stroke: #facc15; } .fssvg .fl.on.gr { stroke: #3b82f6; } .fssvg .fl.on.bt { stroke: #a78bfa; } .fssvg .fl.on.ev { stroke: #10b981; }
   @keyframes fsdash { to { stroke-dashoffset: -12; } }
   .fsnode { --nc: rgba(128,128,128,.5); }
-  .fsnode.pv { --nc: #facc15; } .fsnode.bt { --nc: #10b981; } .fsnode.gd { --nc: #3b82f6; } .fsnode.hs { --nc: #2dd4bf; } .fsnode.ev { --nc: #a78bfa; }
+  .fsnode.pv { --nc: #facc15; } .fsnode.bt { --nc: #a78bfa; } .fsnode.gd { --nc: #3b82f6; } .fsnode.hs { --nc: #2dd4bf; } .fsnode.ev { --nc: #10b981; }
   .fsnode .sh { fill: var(--fs-bg); stroke: var(--nc); stroke-width: 2.5; stroke-linejoin: round; transition: stroke .4s, filter .4s; }
   .fsnode .ray, .fsnode .pyl { fill: none; stroke: var(--nc); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
   .fsnode .pyl { stroke-width: 2; }
@@ -138,7 +138,7 @@ export const FLOW_SCENE_CSS = `
   .fsnode .win2 { fill: color-mix(in srgb, var(--nc) 35%, transparent); }
   .fsnode .whl { fill: var(--fs-bg); stroke: var(--nc); stroke-width: 2.5; }
   .fsnode.ev.on .whl { stroke-dasharray: 4 3; animation: fsspin 1.4s linear infinite; transform-box: fill-box; transform-origin: center; }
-  .fsnode .bfill { fill: #10b981; opacity: 0.3; transition: width .8s cubic-bezier(.2,.8,.2,1); }
+  .fsnode .bfill { fill: #a78bfa; opacity: 0.3; transition: width .8s cubic-bezier(.2,.8,.2,1); }
   .fsnode.chg .bfill { animation: fspulse 1.6s ease-in-out infinite; }
   @keyframes fspulse { 50% { opacity: 0.55; } }
   .fsnode text { text-anchor: middle; fill: var(--primary-text-color); font-family: inherit; }
