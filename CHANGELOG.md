@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+
+- Cards: new energy flow diagram with the car's presence.
+- "Car connected" keeps its last known state while the charge controller has no power (it was off before).
+
 ## 0.4.9
 
 - Charger: commands carry who or what asked for them (can be turned off in the options).

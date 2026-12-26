@@ -14,7 +14,7 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import CHARGING_STATES, CONNECTED_STATES
+from .const import CHARGING_STATES
 from .coordinator import DabstracterConfigEntry, DabstracterData
 from .entity import DabstracterEntity
 from .p1_coordinator import P1Coordinator
@@ -46,7 +46,7 @@ BINARY_SENSORS: tuple[DabBinaryDescription, ...] = (
         key="car_connected",
         translation_key="car_connected",
         device_class=BinarySensorDeviceClass.PLUG,
-        value_fn=lambda d: None if _status(d) is None else _status(d) in CONNECTED_STATES,
+        value_fn=lambda d: None,  # from the coordinator: the last sure state (plug.py)
     ),
     DabBinaryDescription(
         key="limit_active",
@@ -100,12 +100,17 @@ class DabBinarySensor(DabstracterEntity, BinarySensorEntity):
     @property
     def is_on(self) -> bool | None:
         """State."""
+        if self.entity_description.key == "car_connected":
+            return self.coordinator.plug.plugged
         return self.entity_description.value_fn(self.coordinator.data)
 
     @property
     def extra_state_attributes(self):
-        """Limit / plan details."""
+        """Limit / plan details; whether the plug state is sure now or the last known one."""
         key = self.entity_description.key
+        if key == "car_connected":
+            plug = self.coordinator.plug
+            return {"live": plug.live, "since": plug.since.isoformat() if plug.since else None}
         if key == "limit_active":
             return self.coordinator.data.status.get("limit") or None
         if key == "plan_active":

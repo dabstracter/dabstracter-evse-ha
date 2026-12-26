@@ -10,11 +10,13 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
 from .api import DabstracterApi, DabstracterAuthError, DabstracterConnectionError, DabstracterError
 from .p1_coordinator import P1Coordinator
+from .plug import PlugTracker, plug_from_mini
 from .const import (
     CONF_ENERGY_INTERVAL,
     CONF_SCAN_INTERVAL,
@@ -31,6 +33,11 @@ BAND_HOLD = timedelta(hours=1)
 
 # runtime_data: DabstracterCoordinator for a charger, P1Coordinator for a P1 meter
 type DabstracterConfigEntry = ConfigEntry[DabstracterCoordinator | P1Coordinator]
+
+
+def plug_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
+    """Where the last known plug state of a charger is kept."""
+    return Store(hass, 1, f"{DOMAIN}.plug_{entry_id}")
 
 
 @dataclass
@@ -131,6 +138,9 @@ class DabstracterCoordinator(DataUpdateCoordinator[DabstracterData]):
         self._band_wh: float | None = None  # last accepted band value
         self._band_dip: datetime | None = None  # since when the charger sends less
         self._fails = 0  # consecutive polls without an answer
+        self.plug = PlugTracker()
+        self._plug_store = plug_store(hass, entry.entry_id)
+        self._plug_loaded = False
         self.last_ok: datetime | None = None  # time of the last successful poll (card footer)
         # target-time charging draft, set by the plan number / time entities (restored on restart)
         self.plan_kwh: float = 20.0
@@ -158,6 +168,9 @@ class DabstracterCoordinator(DataUpdateCoordinator[DabstracterData]):
 
     async def _async_update_data(self) -> DabstracterData:
         now = dt_util.utcnow()
+        if not self._plug_loaded:
+            self.plug.restore(await self._plug_store.async_load())
+            self._plug_loaded = True
         old = self.data or DabstracterData()
         data = DabstracterData(mini=old.mini, status=old.status, energy=old.energy)
         force = self._force_slow or not old.status
@@ -182,6 +195,7 @@ class DabstracterCoordinator(DataUpdateCoordinator[DabstracterData]):
             raise ConfigEntryAuthFailed(str(err)) from err
         except DabstracterConnectionError as err:
             self._fails += 1
+            self.plug.step(None, now)
             if self.data is not None and self._fails <= FAIL_TOLERANCE:
                 # keep the last values (and last_ok, so the card shows their age); retry next poll
                 _LOGGER.debug("poll %s/%s without answer, keeping last data: %s", self._fails, FAIL_TOLERANCE, err)
@@ -192,4 +206,6 @@ class DabstracterCoordinator(DataUpdateCoordinator[DabstracterData]):
         self._fails = 0
         self.last_ok = dt_util.utcnow()
         data.band_hold = self._hold_band(data.cost.get("usedWh"), now)
+        if self.plug.step(plug_from_mini(data.mini), now):
+            await self._plug_store.async_save(self.plug.as_dict())
         return data

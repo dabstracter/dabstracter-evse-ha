@@ -6,13 +6,13 @@
 import { LitElement, html, css, unsafeCSS, nothing, type PropertyValues, type TemplateResult } from "lit";
 import "./dabstracter-p1-card";  // the P1 meter card ships in the same file
 import { ICON_CSS } from "./icons";
-import { flowScene, FLOW_SCENE_CSS, type FlowPower, type FlowToday } from "./flow_scene";
+import { CarMotion, flowScene, isDark, FLOW_SCENE_CSS, type FlowPower, type FlowToday } from "./flow_scene";
 import { flowBars, flowParts, flowSwitch, FLOW_BAR_CSS, type FlowPart } from "./flow_bar";
 import { bandBar, BAND_CSS } from "./band_bar";
 import { C, bandColor } from "./colors";
-import { homeMeterDay } from "./home_day";
+import { homeMeterDay, plugOf } from "./home_day";
 
-const VERSION = "0.4.9";
+const VERSION = "0.5.0";
 
 type HassEntity = { entity_id: string; state: string; attributes: Record<string, any> };
 type EntReg = { entity_id: string; device_id?: string; platform?: string; translation_key?: string };
@@ -29,7 +29,7 @@ type Hass = {
 
 type Role =
   | "status" | "power" | "current" | "session" | "mode" | "amps" | "start" | "stop" | "cpwake"
-  | "band" | "band_limit" | "price" | "pv" | "grid" | "house" | "battery" | "soc" | "charging" | "limit" | "plan"
+  | "band" | "band_limit" | "price" | "pv" | "grid" | "house" | "battery" | "soc" | "charging" | "limit" | "plan" | "plug"
   | "today" | "month" | "total";
 
 // role -> [domain, translation_key]
@@ -54,6 +54,7 @@ const ROLES: Record<Role, [string, string]> = {
   charging: ["binary_sensor", "charging"],
   limit: ["binary_sensor", "limit_active"],
   plan: ["binary_sensor", "plan_active"],
+  plug: ["binary_sensor", "car_connected"],
   today: ["sensor", "today_energy"],
   month: ["sensor", "month_energy"],
   total: ["sensor", "total_energy"],
@@ -505,17 +506,19 @@ class DabstracterChargerCard extends LitElement {
   }
 
   // ------------------------------------------------------------------ energy flow
+  private _car = new CarMotion();
+
   private _flow(loc: string, evW: number | null) {
     const pv = num(this.s("pv")), grid = num(this.s("grid")), house = num(this.s("house")), bat = num(this.s("battery"));
     if (pv == null && grid == null) return nothing;
     const l = lang(this.hass), stale = !!(this._link && !this._link.ok);
-    const P: FlowPower = { grid, pv, bat, soc: num(this.s("soc")), ev: evW ?? 0, house };
+    const P: FlowPower = { grid, pv, bat, soc: num(this.s("soc")), ev: evW ?? 0, house, plug: plugOf(this.s("plug")) };
     const { src, dst } = flowParts(P, l);
     const legend = (title: string, parts: FlowPart[]) => html`<div class="lg"><div class="lgh"><b>${title}</b><b>${fmtW(parts.reduce((a, b) => a + b.w, 0), loc)}</b></div>
       ${parts.map((x) => html`<div class="lgi"><span><i style="background:${x.c}"></i>${x.label}</span><b>${fmtW(x.w, loc)}</b></div>`)}</div>`;
     return html`<div class="sec">
       <div class="flh"><div class="h2">${this.t("flow")}</div>${flowSwitch(this._view, l, (v) => this._setView(v))}</div>
-      ${this._view === "diagram" ? flowScene(P, this._day(), l, loc, stale) : flowBars(P, l, loc, num(this.s("price")), stale)}
+      ${this._view === "diagram" ? flowScene(P, this._day(), l, loc, { stale, dark: isDark(this.hass), motion: this._car }) : flowBars(P, l, loc, num(this.s("price")), stale)}
       <div class="lgs">${legend(this.t("sources"), src)}${legend(this.t("loads"), dst)}</div>
     </div>`;
   }

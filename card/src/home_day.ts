@@ -32,10 +32,20 @@ export function homeMeterDay(hass: Hass): MeterDay | null {
   return d ? meterDay(hass, d) : null;
 }
 
-/** The home's charger: power (W, null when it does not answer) and today's Wh. */
-export function homeCar(hass: Hass): { w: number; day: number | null } | null {
+/** Is a car on the cable; live = the charger says so now, else it is the last known state. */
+export interface Plug { in: boolean; live: boolean }
+
+/** From the car_connected binary sensor; before 0.5.0 it had no "live" and was off without power: not usable. */
+export function plugOf(st?: { state: string; attributes: Record<string, any> }): Plug | null {
+  if (!st || typeof st.attributes.live !== "boolean" || (st.state !== "on" && st.state !== "off")) return null;
+  return { in: st.state === "on", live: st.attributes.live };
+}
+
+/** The home's charger: power (W, null when it does not answer), today's Wh and the car's presence. */
+export function homeCar(hass: Hass): { w: number; day: number | null; plug: Plug | null } | null {
   const d = onlyDevice(hass, "charging_power");
   if (!d) return null;
   const r = reader(hass, d), w = r("charging_power").v, day = r("today_energy").v;
-  return w == null ? null : { w: Math.max(0, w), day: day != null ? day * 1000 : null };
+  const id = Object.values(hass.entities ?? {}).find((e) => e.device_id === d && e.platform === "dabstracter" && e.translation_key === "car_connected")?.entity_id;
+  return w == null ? null : { w: Math.max(0, w), day: day != null ? day * 1000 : null, plug: plugOf(id ? hass.states[id] : undefined) };
 }

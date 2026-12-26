@@ -33,7 +33,7 @@ from .const import (
     SERVICE_SET_LIMIT,
     SERVICE_SET_PLAN,
 )
-from .coordinator import DabstracterConfigEntry, DabstracterCoordinator
+from .coordinator import DabstracterConfigEntry, DabstracterCoordinator, plug_store
 from .p1_coordinator import P1Coordinator
 from .entity import track_firmware
 from .helpers import run_api
@@ -265,3 +265,9 @@ async def _async_options_updated(hass: HomeAssistant, entry: DabstracterConfigEn
 async def async_unload_entry(hass: HomeAssistant, entry: DabstracterConfigEntry) -> bool:
     """Unload a config entry."""
     return await hass.config_entries.async_unload_platforms(entry, _platforms(entry))
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: DabstracterConfigEntry) -> None:
+    """Forget the saved plug state with the charger."""
+    if entry.data.get(CONF_DEVICE_TYPE) != DEVICE_P1:
+        await plug_store(hass, entry.entry_id).async_remove()

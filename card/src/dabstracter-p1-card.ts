@@ -4,7 +4,7 @@
 // Icons: the line icon set of the DABSTRACTER portal. Entities are found by device + translation_key.
 import { LitElement, html, css, unsafeCSS, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { icon, ICON_CSS } from "./icons";
-import { flowScene, FLOW_SCENE_CSS, type FlowPower } from "./flow_scene";
+import { CarMotion, flowScene, isDark, FLOW_SCENE_CSS, type FlowPower } from "./flow_scene";
 import { flowBars, flowSwitch, FLOW_BAR_CSS, type FlowView } from "./flow_bar";
 import { bandBar, BAND_CSS } from "./band_bar";
 import { C } from "./colors";
@@ -252,6 +252,8 @@ class DabstracterP1Card extends LitElement {
       <i style="left:${grid > 0 ? 50 - f : 50}%;width:${f}%;background:${grid > 0 ? C.grid : C.exp}"></i><b></b></div>`;
   }
 
+  private _car = new CarMotion();
+
   /** The portal's energy flow, as bar or diagram; drawn only with solar, battery or house data. */
   private _flow(loc: string, stale: boolean) {
     const has = (k: string) => !!this._e[k];
@@ -262,13 +264,13 @@ class DabstracterP1Card extends LitElement {
     const car = this._config!.show_car !== false ? homeCar(this.hass!) : null;
     const house = this.n("house_power"), day = meterDay(this.hass!, this._deviceId!);
     const P: FlowPower = { grid: this.n("grid_power"), pv: node("pv_power"), bat: node("battery_power"), soc: this.n("battery_soc"),
-      ev: car ? car.w : null, house: house != null ? Math.max(0, house - (car?.w ?? 0)) : null };
+      ev: car ? car.w : null, house: house != null ? Math.max(0, house - (car?.w ?? 0)) : null, plug: car?.plug };
     const D = { ...day, ev: car?.day, houseNoEv: car?.day != null && day.house != null ? Math.max(0, day.house - car.day) : null };
     const l = lang(this.hass);
     return html`<div class="sec flow">
       <div class="flh"><span class="ph2">${icon("flow")}<span>${this.t("flow")}</span></span>
         ${flowSwitch(this._view, l, (v) => { this._view = v; saveView(v); })}</div>
-      ${this._view === "diagram" ? flowScene(P, D, l, loc, stale) : flowBars(P, l, loc, this.n("price"), stale)}</div>`;
+      ${this._view === "diagram" ? flowScene(P, D, l, loc, { stale, dark: isDark(this.hass), motion: this._car }) : flowBars(P, l, loc, this.n("price"), stale)}</div>`;
   }
 
   private _sources(loc: string) {

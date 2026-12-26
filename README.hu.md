@@ -9,7 +9,7 @@ internet nélkül is működik. A csomagban két telefonra tervezett Lovelace k�
 
 | | |
 |---|---|
-| Verzió | 0.4.9 ([változásnapló](CHANGELOG.md)) |
+| Verzió | 0.5.0 ([változásnapló](CHANGELOG.md)) |
 | Home Assistant | 2025.1 vagy újabb (a logó megjelenítéséhez 2026.x) |
 | Töltő firmware | 2.8.76 vagy újabb (`/api/mini`) |
 | P1 mérő firmware | 0.5.65 vagy újabb |
@@ -124,7 +124,7 @@ Ami a töltőn nincs bekötve (pl. nincs P1 mérő vagy inverter), az „ismeret
 | Típus | Név (HU) | Kulcs | Működés |
 |---|---|---|---|
 | binary_sensor | Töltés | `charging` | EV állapot 5 vagy 6 |
-| binary_sensor | Autó csatlakoztatva | `car_connected` | EV állapot 3–6 |
+| binary_sensor | Autó csatlakoztatva | `car_connected` | be: EV állapot 3–6, ki: 1 (legalább 8 s-ig). Ha a töltésvezérlő nem kap áramot, vagy STOP / hiba van, az utolsó ismert állapot marad (HA-újraindítás után is); `live`: most biztos-e, `since`: mióta |
 | binary_sensor | Töltési limit aktív | `limit_active` | attribútumban a limit részletei (`type`, `value`, `remainWh`, `etaS`…) |
 | binary_sensor | Célidős töltés aktív | `plan_active` | attribútumban a terv (`deadlineHm`, `etaHm`, `reachable`…) |
 | binary_sensor | Szünet | `paused` | a szünet-relé lekapcsolta a töltővezérlőt |
