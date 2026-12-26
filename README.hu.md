@@ -9,7 +9,7 @@ internet nélkül is működik. A csomagban két telefonra tervezett Lovelace k�
 
 | | |
 |---|---|
-| Verzió | 0.4.8 ([változásnapló](CHANGELOG.md)) |
+| Verzió | 0.4.9 ([változásnapló](CHANGELOG.md)) |
 | Home Assistant | 2025.1 vagy újabb (a logó megjelenítéséhez 2026.x) |
 | Töltő firmware | 2.8.76 vagy újabb (`/api/mini`) |
 | P1 mérő firmware | 0.5.65 vagy újabb |
@@ -141,17 +141,29 @@ Ami a töltőn nincs bekötve (pl. nincs P1 mérő vagy inverter), az „ismeret
 | button | Célidős töltés indítása | `plan_start` | elküldi: *energia* legyen kész *ekkorra* |
 | button | Célidős töltés megszakítása | `plan_cancel` | |
 
-## Beállítások (lekérdezési ütem)
+## Beállítások
 
-Integráció → ⚙ *Konfigurálás*: milyen gyakran kérdezze a Home Assistant a töltőt.
+Integráció → ⚙ *Konfigurálás*: milyen gyakran kérdezze a Home Assistant a töltőt, és küldje-e a parancsot kérő nevét.
 
 | Beállítás | Alapérték | Tartomány |
 |---|---|---|
 | Élő értékek (`/api/mini`) | 5 s | 2–60 s |
 | Állapot, limit, célidő (`/api/status`) | 30 s | 10–600 s |
 | Energia-előzmények (`/api/energy`) | 60 s | 30–3600 s; 2.8.110+ firmware-rel ötször ritkábban |
+| Név küldése a parancsokkal | be | be / ki |
 
 Mentés után az integráció újratöltődik.
+
+### Mit küld a parancsokkal?
+
+A gombok, az üzemmód és az áram állításakor a töltő azt is megkapja, hogy a parancs a Home Assistantból jött, és
+annak a felhasználónak, automatikának vagy szkriptnek a nevét (legfeljebb 60 karakter), amelyik kérte. Ebből
+látszhat később, ki vagy mi indította a töltést; ehhez a töltőn ezt támogató firmware kell, a régebbi figyelmen
+kívül hagyja. DABSTRACTER Cloud használatakor a név a portálon is megjelenhet.
+
+- Ha nem állapítható meg biztosan, ki kérte, a név kimarad.
+- A név küldése a fenti beállítással kikapcsolható; ekkor csak annyi megy el, hogy a parancs a Home Assistantból jött.
+- A limit és a célidős töltés beállításával nem megy név. A letöltött diagnosztikában a név ki van takarva.
 
 ## Szolgáltatások
 
@@ -324,8 +336,8 @@ A kártya magyarul jelenik meg, ha a HA nyelve magyar, egyébként angolul. Ninc
 | Nincs logó | HA 2026.x kell, a `brand` mappának ott kell lennie, újraindítás és Ctrl+F5. |
 | Nem jelenik meg a kártya | Ctrl+F5 / telefonos appban gyorsítótár ürítése; Beállítások → Rendszer → Naplók, keresés: `dabstracter`. |
 
-Hibabejelentéshez: eszköz oldal → ⋮ → *Diagnosztika letöltése* (a token, a jelszó, az IP-címek és az SSID ki
-van takarva), és a naplósor a Rendszer → Naplók oldalról. Issue: [GitHub Issues](https://github.com/dabstracter/dabstracter-evse-ha/issues).
+Hibabejelentéshez: eszköz oldal → ⋮ → *Diagnosztika letöltése* (a token, a jelszó, az IP-címek, az SSID és az
+indító neve ki van takarva), és a naplósor a Rendszer → Naplók oldalról. Issue: [GitHub Issues](https://github.com/dabstracter/dabstracter-evse-ha/issues).
 
 ## Hogyan működik
 
@@ -336,7 +348,7 @@ van takarva), és a naplósor a Rendszer → Naplók oldalról. Issue: [GitHub I
 | `GET /api/mini` | 5 s-onként (~0,5 kB) | token / süti |
 | `GET /api/status` | 30 s-onként és parancs után (~6 kB) | token / süti |
 | `GET /api/energy` | 60 s-onként és parancs után | token / süti |
-| `POST /api/cmd` | gombok, mód, áram | token / süti |
+| `POST /api/cmd` | gombok, mód, áram; `src`, `by`: [ki kérte](#mit-küld-a-parancsokkal) | token / süti |
 | `POST /api/limit`, `POST /api/plan` | szolgáltatások, limit / célidő entitások | süti (jelszó); 2.8.110-től token is |
 | `POST /api/login` | első jelszavas kérésnél és 401 után egyszer | jelszó |
 

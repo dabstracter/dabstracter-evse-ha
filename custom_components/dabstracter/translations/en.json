@@ -445,15 +445,17 @@
   "options": {
     "step": {
       "init": {
-        "title": "Polling",
+        "title": "Options",
         "description": "How often Home Assistant asks the charger. Shorter is more up to date but loads the charger's Wi-Fi more.",
         "data": {
           "scan_interval": "Live values (/api/mini)",
           "status_interval": "Status, limit, target time (/api/status)",
-          "energy_interval": "Energy history (/api/energy)"
+          "energy_interval": "Energy history (/api/energy)",
+          "send_name": "Send the name with commands"
         },
         "data_description": {
-          "energy_interval": "With firmware 2.8.110+ today / month kWh come with the live values, then this is used five times less often."
+          "energy_interval": "With firmware 2.8.110+ today / month kWh come with the live values, then this is used five times less often.",
+          "send_name": "The charger gets the name of the Home Assistant user, automation or script behind a command, so you can see who or what started a charge. With DABSTRACTER Cloud it is shown in the portal too. Off: only that the command came from Home Assistant."
         }
       },
       "p1": {

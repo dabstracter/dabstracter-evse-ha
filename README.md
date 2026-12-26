@@ -9,7 +9,7 @@ offline. The package includes two phone-first Lovelace cards (`dabstracter-charg
 
 | | |
 |---|---|
-| Version | 0.4.8 ([changelog](CHANGELOG.md)) |
+| Version | 0.4.9 ([changelog](CHANGELOG.md)) |
 | Home Assistant | 2025.1 or newer (logo display needs 2026.x) |
 | Charger firmware | 2.8.76 or newer (`/api/mini`) |
 | P1 meter firmware | 0.5.65 or newer |
@@ -140,15 +140,27 @@ Inputs that are not wired on the charger (e.g. no P1 meter or inverter) stay “
 
 ## Options
 
-Integration → ⚙ *Configure*: how often Home Assistant polls the charger.
+Integration → ⚙ *Configure*: how often Home Assistant polls the charger, and whether to send the name behind a command.
 
 | Option | Default | Range |
 |---|---|---|
 | Live values (`/api/mini`) | 5 s | 2–60 s |
 | Status, limit, target time (`/api/status`) | 30 s | 10–600 s |
 | Energy history (`/api/energy`) | 60 s | 30–3600 s; with firmware 2.8.110+ used five times less often |
+| Send the name with commands | on | on / off |
 
 The integration reloads after saving.
+
+### What is sent with commands?
+
+With the buttons, mode and current the charger also gets that the command came from Home Assistant, and the name of
+the user, automation or script that asked for it (at most 60 characters). This can show later who or what started a
+charge; it needs charger firmware that supports it, older firmware ignores it. With DABSTRACTER Cloud the name can
+also appear in the portal.
+
+- If it is not certain who asked, no name is sent.
+- Sending the name can be turned off with the option above; then only that the command came from Home Assistant is sent.
+- No name is sent with the limit and target time settings. The name is redacted in downloaded diagnostics.
 
 ## Services
 
@@ -320,7 +332,7 @@ The card is Hungarian when the HA language is Hungarian, otherwise English. No C
 | No logo | Needs HA 2026.x, `brand/` present, restart + Ctrl+F5. |
 | Card missing | Ctrl+F5 / clear mobile app cache; Settings → System → Logs, search `dabstracter`. |
 
-For bug reports: device page → ⋮ → *Download diagnostics* (token, password, IPs, and SSID are redacted),
+For bug reports: device page → ⋮ → *Download diagnostics* (token, password, IPs, SSID, and the name behind a charge are redacted),
 plus the log line from Settings → System → Logs. Issues: [GitHub Issues](https://github.com/dabstracter/dabstracter-evse-ha/issues).
 
 ## How it works
@@ -330,7 +342,7 @@ plus the log line from Settings → System → Logs. Issues: [GitHub Issues](htt
 | `GET /api/mini` | every 5 s (~0.5 kB) | token / cookie |
 | `GET /api/status` | every 30 s and after commands (~6 kB) | token / cookie |
 | `GET /api/energy` | every 60 s and after commands | token / cookie |
-| `POST /api/cmd` | buttons, mode, current | token / cookie |
+| `POST /api/cmd` | buttons, mode, current; `src`, `by`: [who asked](#what-is-sent-with-commands) | token / cookie |
 | `POST /api/limit`, `POST /api/plan` | services, limit / plan entities | cookie (password); token from firmware 2.8.110 |
 | `POST /api/login` | first password request and once after 401 | password |
 

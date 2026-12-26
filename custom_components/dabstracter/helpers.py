@@ -5,11 +5,13 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from homeassistant.core import Context
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from .api import DabstracterCommandError, DabstracterError, DabstracterForbiddenError
-from .const import DOMAIN
+from .const import CONF_SEND_NAME, DOMAIN, SEND_NAME_DEFAULT
 from .coordinator import DabstracterCoordinator
+from .origin import async_origin_name
 
 
 def _translate(err: DabstracterError) -> HomeAssistantError:
@@ -26,10 +28,15 @@ def _translate(err: DabstracterError) -> HomeAssistantError:
     )
 
 
-async def run_command(coordinator: DabstracterCoordinator, cmd: str, **params: Any) -> None:
-    """POST /api/cmd, translate errors, refresh soon."""
+async def run_command(
+    coordinator: DabstracterCoordinator, cmd: str, context: Context | None, **params: Any
+) -> None:
+    """POST /api/cmd with who asked for it (from the call's context), translate errors, refresh soon."""
+    by = None
+    if coordinator.config_entry.options.get(CONF_SEND_NAME, SEND_NAME_DEFAULT):
+        by = await async_origin_name(coordinator.hass, context)
     try:
-        ok = await coordinator.api.command(cmd, **params)
+        ok = await coordinator.api.command(cmd, by=by, **params)
     except DabstracterError as err:
         raise _translate(err) from err
     if not ok:

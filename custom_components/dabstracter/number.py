@@ -82,7 +82,7 @@ class DabMaxCurrent(DabstracterEntity, NumberEntity):
     async def async_set_native_value(self, value: float) -> None:
         """Send {cmd: maxA}."""
         amps = int(round(value))
-        await run_command(self.coordinator, "maxA", maxA=amps)
+        await run_command(self.coordinator, "maxA", self._context, maxA=amps)
         m = self.coordinator.data.mini
         m["manA" if m.get("mode") == 0 else "maxA"] = amps
         self.async_write_ha_state()

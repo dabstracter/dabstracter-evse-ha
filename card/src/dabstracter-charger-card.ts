@@ -12,7 +12,7 @@ import { bandBar, BAND_CSS } from "./band_bar";
 import { C, bandColor } from "./colors";
 import { homeMeterDay } from "./home_day";
 
-const VERSION = "0.4.8";
+const VERSION = "0.4.9";
 
 type HassEntity = { entity_id: string; state: string; attributes: Record<string, any> };
 type EntReg = { entity_id: string; device_id?: string; platform?: string; translation_key?: string };

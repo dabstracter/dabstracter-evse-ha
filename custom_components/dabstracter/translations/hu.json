@@ -445,15 +445,17 @@
   "options": {
     "step": {
       "init": {
-        "title": "Lekérdezés",
+        "title": "Beállítások",
         "description": "Milyen gyakran kérdezze a Home Assistant a töltőt. A rövidebb frissebb, de jobban terheli a töltő Wi-Fi-jét.",
         "data": {
           "scan_interval": "Élő értékek (/api/mini)",
           "status_interval": "Állapot, limit, célidő (/api/status)",
-          "energy_interval": "Energia-előzmények (/api/energy)"
+          "energy_interval": "Energia-előzmények (/api/energy)",
+          "send_name": "Név küldése a parancsokkal"
         },
         "data_description": {
-          "energy_interval": "2.8.110-es vagy újabb firmware-rel a mai / havi kWh az élő értékekkel jön, ilyenkor ezt ötször ritkábban kéri."
+          "energy_interval": "2.8.110-es vagy újabb firmware-rel a mai / havi kWh az élő értékekkel jön, ilyenkor ezt ötször ritkábban kéri.",
+          "send_name": "A töltő megkapja a parancsot kérő Home Assistant felhasználó, automatika vagy szkript nevét, így látszik, ki vagy mi indította a töltést. DABSTRACTER Cloud használatakor a portálon is megjelenik. Kikapcsolva csak annyi megy el, hogy a parancs a Home Assistantból jött."
         }
       },
       "p1": {

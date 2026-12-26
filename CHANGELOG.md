@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.9
+
+- Charger: commands carry who or what asked for them (can be turned off in the options).
+
 ## 0.4.8
 
 - Cards: new colors, discount band and energy flow views. Charger: pause sensor. Fixes.

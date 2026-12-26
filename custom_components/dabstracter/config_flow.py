@@ -12,6 +12,7 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResu
 from homeassistant.core import callback
 from homeassistant.const import CONF_HOST
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -44,6 +45,7 @@ from .const import (
     CONF_ENERGY_INTERVAL,
     CONF_PASSWORD,
     CONF_SCAN_INTERVAL,
+    CONF_SEND_NAME,
     CONF_STATUS_INTERVAL,
     CONF_TOKEN,
     CONF_USERNAME,
@@ -56,6 +58,7 @@ from .const import (
     P1_STATUS_INTERVAL,
     P1_USERNAMES,
     SCAN_INTERVAL,
+    SEND_NAME_DEFAULT,
     STATUS_INTERVAL,
     USERNAMES,
 )
@@ -401,20 +404,21 @@ def _seconds(lo: int, hi: int, step: int) -> NumberSelector:
 
 
 class DabstracterOptionsFlow(OptionsFlow):
-    """How often to ask the charger (the integration reloads after saving)."""
+    """Polling and, for a charger, sending the name (the integration reloads after saving)."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Single form."""
         if _is_p1(self.config_entry):
             return await self.async_step_p1()
         if user_input is not None:
-            return self.async_create_entry(data={k: int(v) for k, v in user_input.items()})
+            return self.async_create_entry(data={k: v if k == CONF_SEND_NAME else int(v) for k, v in user_input.items()})
         opts = self.config_entry.options
         schema = vol.Schema(
             {
                 vol.Required(CONF_SCAN_INTERVAL, default=opts.get(CONF_SCAN_INTERVAL, SCAN_INTERVAL.seconds)): _seconds(2, 60, 1),
                 vol.Required(CONF_STATUS_INTERVAL, default=opts.get(CONF_STATUS_INTERVAL, STATUS_INTERVAL.seconds)): _seconds(10, 600, 5),
                 vol.Required(CONF_ENERGY_INTERVAL, default=opts.get(CONF_ENERGY_INTERVAL, ENERGY_INTERVAL.seconds)): _seconds(30, 3600, 30),
+                vol.Required(CONF_SEND_NAME, default=opts.get(CONF_SEND_NAME, SEND_NAME_DEFAULT)): BooleanSelector(),
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema)

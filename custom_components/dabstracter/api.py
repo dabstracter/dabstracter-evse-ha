@@ -203,9 +203,16 @@ class DabstracterApi:
         return await self.request("GET", "/api/energy")
 
     # ------------------------------------------------------------------ commands
-    async def command(self, cmd: str, **params: Any) -> bool:
-        """POST /api/cmd: start, stop, cpwake, mode (0..3), maxA."""
-        res = await self.request("POST", "/api/cmd", {"cmd": cmd, **params})
+    async def command(self, cmd: str, *, by: str | None = None, **params: Any) -> bool:
+        """POST /api/cmd: start, stop, cpwake, mode (0..3), maxA.
+
+        ``src`` / ``by`` tell the charger that Home Assistant sent it and who asked for it;
+        older firmware ignores them.
+        """
+        payload = {"cmd": cmd, **params, "src": "ha"}
+        if by:
+            payload["by"] = by
+        res = await self.request("POST", "/api/cmd", payload)
         return bool(res.get("ok", False)) if isinstance(res, dict) else False
 
     async def set_limit(self, payload: dict[str, Any]) -> dict[str, Any]:

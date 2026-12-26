@@ -48,4 +48,4 @@ class DabButton(DabstracterEntity, ButtonEntity):
         elif key == "plan_cancel":
             await run_api(coord, coord.api.set_plan, {"cancel": True})
         else:
-            await run_command(coord, key)
+            await run_command(coord, key, self._context)

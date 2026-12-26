@@ -44,6 +44,9 @@ P1_ENERGY_INTERVAL: Final = timedelta(seconds=60)
 CONF_SCAN_INTERVAL: Final = "scan_interval"
 CONF_STATUS_INTERVAL: Final = "status_interval"
 CONF_ENERGY_INTERVAL: Final = "energy_interval"
+# charger only: send the name of the user / automation with the commands
+CONF_SEND_NAME: Final = "send_name"
+SEND_NAME_DEFAULT: Final = True
 
 MODE_OPTIONS: Final = ("man", "pv", "pv_eco", "fast")  # select option keys, index = firmware mode
 

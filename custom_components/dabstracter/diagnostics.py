@@ -28,6 +28,9 @@ TO_REDACT = {
     "unique_id",
     "mac",
     "hostname",
+    # who started the charge (personal data)
+    "by",
+    "srcName",
 }
 
 

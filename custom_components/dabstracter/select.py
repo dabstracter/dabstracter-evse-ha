@@ -44,6 +44,6 @@ class DabModeSelect(DabstracterEntity, SelectEntity):
     async def async_select_option(self, option: str) -> None:
         """Send {cmd: mode}."""
         mode = MODE_OPTIONS.index(option)
-        await run_command(self.coordinator, "mode", mode=mode)
+        await run_command(self.coordinator, "mode", self._context, mode=mode)
         self.coordinator.data.mini["mode"] = mode  # optimistic until the next poll
         self.async_write_ha_state()

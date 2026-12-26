@@ -38,6 +38,7 @@ from .p1_coordinator import P1Coordinator
 from .entity import track_firmware
 from .helpers import run_api
 from .mqtt_check import async_track_mqtt_duplicate
+from .origin import async_track_runs
 from .session import new_session, release_session
 
 _LOGGER = logging.getLogger(__name__)
@@ -143,6 +144,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the services, the websocket command and the card once."""
     await _register_card(hass)
     _register_websocket(hass)
+    async_track_runs(hass)
 
     async def _set_limit(call: ServiceCall) -> ServiceResponse:
         coord = _coordinator_for_call(hass, call)
