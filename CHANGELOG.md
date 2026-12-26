@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+
+- Energy flow diagram: the sun and the moon smile now and then.
+
 ## 0.5.0
 
 - Cards: new energy flow diagram with the car's presence.

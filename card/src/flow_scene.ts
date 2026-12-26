@@ -137,7 +137,8 @@ export function flowScene(P: FlowPower, D: FlowToday | null, lang: string, loc: 
       ${hasPv ? svg`<g class="fsnode pv${on((P.pv ?? 0) > 20)}" style="--sun:${sun.toFixed(2)}">
         <text class="td" x="160" y="-10">${dk(wh("pv"))}</text><text class="lb" x="160" y="4">${t("pv")}</text>
         <path class="ray" d=${rays}/>
-        <circle class="sh" cx="160" cy="58" r="26"/><path class="moon" d="M168,35 a24,24 0 0 1 0,46 a30,30 0 0 0 0,-46z"/><text class="v" x="160" y="62">${kw(Math.max(0, P.pv ?? 0))}</text></g>` : nothing}
+        <circle class="sh" cx="160" cy="58" r="26"/><path class="moon" d="M168,35 a24,24 0 0 1 0,46 a30,30 0 0 0 0,-46z"/>
+        <g class="face"><circle cx="151" cy="53" r="2.6"/><circle class="wk" cx="169" cy="53" r="2.6"/><path d="M148.5,62.5 Q160,75.5 171.5,62.5"/></g><text class="v vpv" x="160" y="62">${kw(Math.max(0, P.pv ?? 0))}</text></g>` : nothing}
       <g class="fsnode gd${on(g != null && Math.abs(g) > 20)}">
         <path class="pyl" d="M30,172 L42,98 L50,98 L62,172 M42,98 L46,90 L50,98 M22,108 H70 M26,124 H66 M39,124 L55,148 M53,124 L37,148 M37,148 L59,172 M55,148 L33,172 M22,108 v7 M70,108 v7 M26,124 v7 M66,124 v7"/>
         <text class="v" x="46" y="190">${g == null ? "–" : kw(Math.abs(g))}</text><text class="lb" x="46" y="205">${t("grid")}</text>
@@ -185,6 +186,12 @@ export const FLOW_SCENE_CSS = `
   .fsnode .ray { transform-box: view-box; transform-origin: 160px 58px; opacity: 0.45; }
   .fsnode.pv.on .ray { opacity: 1; animation: fsspin 18s linear infinite; }
   @keyframes fsspin { to { transform: rotate(360deg); } }
+  /* now and then the sun / the moon smiles and winks in place of its value (3.6 s in every 24 s) */
+  .fsnode .face { opacity: 0; fill: var(--nc); animation: fsface 24s linear infinite; } .fsnode .face path { fill: none; stroke: var(--nc); stroke-width: 2.6; stroke-linecap: round; }
+  .fsnight .fsnode .face { transform: translateX(-3px); }
+  .fsnode .face .wk { transform-box: view-box; transform-origin: 169px 53px; animation: fswink 24s linear infinite; } .fsnode .vpv { animation: fsfaceoff 24s linear infinite; }
+  @keyframes fsface { 0%, 25% { opacity: 0; } 27%, 38% { opacity: 1; } 40%, 100% { opacity: 0; } } @keyframes fsfaceoff { 0%, 24% { opacity: 1; } 26%, 39% { opacity: 0; } 41%, 100% { opacity: 1; } }
+  @keyframes fswink { 0%, 31% { transform: none; } 32%, 34.5% { transform: scale(1.35, 0.16); } 35.5%, 100% { transform: none; } }
   .fsnode.pv.on .sh { filter: drop-shadow(0 0 calc(2px + 8px * var(--sun, 0.5)) var(--nc)); }
   .fsnode .rf { stroke-width: 3.5; stroke-linecap: round; }
   .fsnode .gnd { stroke: rgba(128,128,128,.35); stroke-width: 2; stroke-linecap: round; }

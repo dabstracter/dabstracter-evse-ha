@@ -12,7 +12,7 @@ import { bandBar, BAND_CSS } from "./band_bar";
 import { C, bandColor } from "./colors";
 import { homeMeterDay, plugOf } from "./home_day";
 
-const VERSION = "0.5.0";
+const VERSION = "0.5.1";
 
 type HassEntity = { entity_id: string; state: string; attributes: Record<string, any> };
 type EntReg = { entity_id: string; device_id?: string; platform?: string; translation_key?: string };
@@ -701,11 +701,11 @@ class DabstracterChargerCard extends LitElement {
     .st small { font-size: .75rem; font-weight: 600; color: var(--secondary-text-color); }
     .flh { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
     .flh .h2 { margin: 0; }
-    .lgs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; margin-top: 10px; font-size: .82rem; }
+    .lgs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; margin-top: 10px; font-size: .82rem; }
     .lgh { display: flex; justify-content: space-between; border-bottom: 1px solid var(--divider-color); padding-bottom: 3px; }
     .lgi { display: flex; justify-content: space-between; gap: 6px; padding: 4px 0; border-bottom: 1px solid var(--divider-color); font-variant-numeric: tabular-nums; }
     .lgi b { white-space: nowrap; }
-    .lgi span { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .lgi span { display: flex; align-items: center; gap: 6px; min-width: 0; }
     .lgi i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
     .foot { margin-top: 14px; text-align: center; font-size: .78rem; color: var(--secondary-text-color); }
     .foot.err { color: var(--error-color, #ef4444); }
