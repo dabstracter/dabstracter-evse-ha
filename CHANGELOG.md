@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2
+
+- Charger: the "Wake car (CP)" button is only there if the CP relay is set up.
+
 ## 0.5.1
 
 - Energy flow diagram: the sun and the moon smile now and then.

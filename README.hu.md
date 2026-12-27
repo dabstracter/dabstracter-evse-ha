@@ -9,7 +9,7 @@ internet nélkül is működik. A csomagban két telefonra tervezett Lovelace k�
 
 | | |
 |---|---|
-| Verzió | 0.5.1 ([változásnapló](CHANGELOG.md)) |
+| Verzió | 0.5.2 ([változásnapló](CHANGELOG.md)) |
 | Home Assistant | 2025.1 vagy újabb (a logó megjelenítéséhez 2026.x) |
 | Töltő firmware | 2.8.76 vagy újabb (`/api/mini`) |
 | P1 mérő firmware | 0.5.65 vagy újabb |
@@ -133,7 +133,7 @@ Ami a töltőn nincs bekötve (pl. nincs P1 mérő vagy inverter), az „ismeret
 | number | Max. áram | `max_current` | MAN-ban a kézi áram, más módban a felső korlát (mint a töltő +/- gombja); `minA` … telepítési max. áram (firmware 2.8.113+, különben 32 A) |
 | button | Start | `start` | a firmware-ben MAN módba vált, kézi árammal indít (mint a helyi gomb) |
 | button | Stop | `stop` | |
-| button | Autó ébresztése (CP) | `cpwake` | CP-relés ébresztés, ha az autó alszik |
+| button | Autó ébresztése (CP) | `cpwake` | CP-relés ébresztés, ha az autó alszik; csak akkor van, ha a CP-relé be van állítva a töltőn |
 | number | Töltési limit (akku %) | `limit_soc` | 0 = nincs limit; különben ennél az akku %-nál leáll (bármely módban) |
 | number | Töltési limit (kWh) | `limit_kwh` | 0 = nincs limit; különben ennyi energia után leáll. A töltő egy limitet tart: a másik típus 0-t mutat |
 | number | Célidős töltés energia | `plan_energy` | a következő terv kWh-ja (megjegyzi); aktív tervnél annak értéke |

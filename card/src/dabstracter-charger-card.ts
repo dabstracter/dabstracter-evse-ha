@@ -12,7 +12,7 @@ import { bandBar, BAND_CSS } from "./band_bar";
 import { C, bandColor } from "./colors";
 import { homeMeterDay, plugOf } from "./home_day";
 
-const VERSION = "0.5.1";
+const VERSION = "0.5.2";
 
 type HassEntity = { entity_id: string; state: string; attributes: Record<string, any> };
 type EntReg = { entity_id: string; device_id?: string; platform?: string; translation_key?: string };
@@ -407,7 +407,7 @@ class DabstracterChargerCard extends LitElement {
           <button class="bigbtn stop ${charging ? "" : "dim"} ${this._busy === "stop" ? "busy" : ""}" ?disabled=${unavailable || !this._ents.stop || !!this._busy}
             @click=${() => this._press("stop")}>${this.t("stop")}</button>
         </div>
-        ${this._ents.cpwake ? html`<div class="hfoot"><button class="lnk" @click=${() => (this._more = !this._more)}>${this.t("more")} ${this._more ? "▴" : "▾"}</button></div>
+        ${this.s("cpwake") ? html`<div class="hfoot"><button class="lnk" @click=${() => (this._more = !this._more)}>${this.t("more")} ${this._more ? "▴" : "▾"}</button></div>
           ${this._more ? html`<button class="btn wide" ?disabled=${unavailable || !!this._busy} @click=${() => this._press("cpwake")}>${this.t("cpwake")}</button>` : nothing}` : nothing}
       </div>
 
@@ -575,7 +575,7 @@ class DabstracterChargerCard extends LitElement {
         ${this._config!.show_band !== false ? this._band(loc) : nothing}
         ${this._config!.show_stats !== false ? this._stats(loc) : nothing}
         ${this._config!.show_flow !== false ? this._flow(loc, c.pw) : nothing}
-        ${this._ents.cpwake ? html`<div class="sec"><button class="btn wide" ?disabled=${unavailable || !!this._busy}
+        ${this.s("cpwake") ? html`<div class="sec"><button class="btn wide" ?disabled=${unavailable || !!this._busy}
           @click=${() => this._press("cpwake")}>${this.t("cpwake")}</button></div>` : nothing}
         ${this._footer()}
       </div>` : offline ? this._footer() : nothing}

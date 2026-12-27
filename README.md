@@ -9,7 +9,7 @@ offline. The package includes two phone-first Lovelace cards (`dabstracter-charg
 
 | | |
 |---|---|
-| Version | 0.5.1 ([changelog](CHANGELOG.md)) |
+| Version | 0.5.2 ([changelog](CHANGELOG.md)) |
 | Home Assistant | 2025.1 or newer (logo display needs 2026.x) |
 | Charger firmware | 2.8.76 or newer (`/api/mini`) |
 | P1 meter firmware | 0.5.65 or newer |
@@ -130,7 +130,7 @@ Inputs that are not wired on the charger (e.g. no P1 meter or inverter) stay “
 | number | Max current | `max_current` | manual current in MAN, upper cap otherwise; `minA` … installation max (firmware 2.8.113+, else 32 A) |
 | button | Start | `start` | switches to MAN and starts with manual current |
 | button | Stop | `stop` | |
-| button | Wake car (CP) | `cpwake` | CP-relay wake if the car is asleep |
+| button | Wake car (CP) | `cpwake` | CP-relay wake if the car is asleep; only there if the CP relay is set up on the charger |
 | number | Charging limit (battery %) | `limit_soc` | 0 = no limit; otherwise stops at this battery % (in any mode) |
 | number | Charging limit (kWh) | `limit_kwh` | 0 = no limit; otherwise stops after this much energy. The charger keeps one limit: the other type shows 0 |
 | number | Target-time charging energy | `plan_energy` | kWh for the next plan (remembered); shows the active plan's value |
