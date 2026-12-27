@@ -12,7 +12,7 @@ import { bandBar, BAND_CSS } from "./band_bar";
 import { C, bandColor } from "./colors";
 import { homeMeterDay, plugOf } from "./home_day";
 
-const VERSION = "0.5.2";
+const VERSION = "0.5.3";
 
 type HassEntity = { entity_id: string; state: string; attributes: Record<string, any> };
 type EntReg = { entity_id: string; device_id?: string; platform?: string; translation_key?: string };
@@ -29,7 +29,7 @@ type Hass = {
 
 type Role =
   | "status" | "power" | "current" | "session" | "mode" | "amps" | "start" | "stop" | "cpwake"
-  | "band" | "band_limit" | "price" | "pv" | "grid" | "house" | "battery" | "soc" | "charging" | "limit" | "plan" | "plug"
+  | "band" | "band_limit" | "price" | "pv" | "grid" | "house" | "battery" | "soc" | "charging" | "limit" | "plan" | "plug" | "vg"
   | "today" | "month" | "total";
 
 // role -> [domain, translation_key]
@@ -55,6 +55,7 @@ const ROLES: Record<Role, [string, string]> = {
   limit: ["binary_sensor", "limit_active"],
   plan: ["binary_sensor", "plan_active"],
   plug: ["binary_sensor", "car_connected"],
+  vg: ["binary_sensor", "inverter_protection"],
   today: ["sensor", "today_energy"],
   month: ["sensor", "month_energy"],
   total: ["sensor", "total_energy"],
@@ -102,6 +103,8 @@ const I18N: Record<string, Record<string, string>> = {
     band_short: "Band", limit_short: "Limit", plan_short: "Ready by", nothing_flows: "No power flow", manual: "manual", cap: "max",
     min_short: "min", self: "self", pv_long: "Solar", house_tot: "House total", grid_in: "From grid",
     bat_chg: "Charging", bat_dis: "Discharging", ev_own: "{n} % own",
+    vg: "Inverter protection", vg_watch: "watching", vg_on: "on", vg_act: "active", vg_min: "active, at least {a} A",
+    vg_mode: "on, but it does not work in this mode (PV and PV ECO only)",
   },
   hu: {
     start: "START", stop: "STOP", mode: "Üzemmód", cur_man: "Kézi áram", cur_cap: "Max. áram",
@@ -124,6 +127,8 @@ const I18N: Record<string, Record<string, string>> = {
     band_short: "Sáv", limit_short: "Limit", plan_short: "Kész", nothing_flows: "Nincs energiaáramlás", manual: "kézi", cap: "max",
     min_short: "perc", self: "önellátás", pv_long: "Napelem", house_tot: "Ház összesen", grid_in: "Hálózatból",
     bat_chg: "Akku töltés", bat_dis: "Akku kisütés", ev_own: "{n} % saját",
+    vg: "Invertervédelem", vg_watch: "figyel", vg_on: "bekapcsolva", vg_act: "aktív", vg_min: "aktív, legalább {a} A",
+    vg_mode: "bekapcsolva, de ebben a módban nem működik (csak PV és PV ECO)",
   },
 };
 
@@ -416,6 +421,7 @@ class DabstracterChargerCard extends LitElement {
         <div class="segm">${MODES.map(([k, label]) => html`<button class="${modeSt.state === k ? "on" : ""} ${this._busy === "mode:" + k ? "busy" : ""}"
           ?disabled=${unavailable || !!this._busy} @click=${() => this._mode(k)}>${label}</button>`)}</div>
         ${modeIdx >= 0 ? html`<p class="desc">${this.t("mode_d" + modeIdx)}</p>` : nothing}
+        ${this._inverter(loc, modeIdx)}
       </div>` : nothing}
 
       ${this._amps(unavailable, modeIdx === 0)}
@@ -425,6 +431,20 @@ class DabstracterChargerCard extends LitElement {
       ${this._config.show_flow !== false ? this._flow(loc, pw) : nothing}
       ${this._footer()}
     </ha-card>`;
+  }
+
+  /** Inverter protection of the charger: the entity is only there while it is turned on. */
+  private _inverter(loc: string, modeIdx: number) {
+    const st = this.s("vg");
+    if (!st || (st.state !== "on" && st.state !== "off")) return nothing;
+    const { voltage: u, min_current: a } = st.attributes;
+    let s: string;
+    if (modeIdx === 0 || modeIdx === 3) s = this.t("vg_mode");
+    else {
+      s = st.state === "on" ? (a ? this.t("vg_min", { a }) : this.t("vg_act")) : this.t(u != null ? "vg_watch" : "vg_on");
+      if (u != null) s += ` · ${Number(u).toLocaleString(loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} V`;
+    }
+    return html`<p class="desc vg">${this.t("vg")}: ${s}</p>`;
   }
 
   private _limitText(a: Record<string, any>, loc: string) {
@@ -567,6 +587,7 @@ class DabstracterChargerCard extends LitElement {
       </div>
       ${modeSt ? html`<div class="segm cseg">${MODES.map(([k, label]) => html`<button class="${modeSt.state === k ? "on" : ""} ${this._busy === "mode:" + k ? "busy" : ""}"
         ?disabled=${unavailable || !!this._busy} @click=${() => this._mode(k)}>${label}</button>`)}</div>` : nothing}
+      ${this._inverter(loc, modeIdx)}
       <button class="cmore" aria-expanded=${this._open ? "true" : "false"} @click=${() => { this._open = !this._open; saveOpen(this._open); }}>
         ${this.t(this._open ? "less" : "details")}<span class="chev ${this._open ? "up" : ""}"></span></button>
       ${this._open ? html`<div class="cdet">

@@ -39,6 +39,9 @@
       }
     },
     "binary_sensor": {
+      "inverter_protection": {
+        "default": "mdi:shield-sun"
+      },
       "limit_active": {
         "default": "mdi:battery-lock"
       },

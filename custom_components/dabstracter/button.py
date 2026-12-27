@@ -4,13 +4,11 @@ from __future__ import annotations
 
 from homeassistant.components.button import ButtonEntity, ButtonEntityDescription
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import entity_registry as er
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import DOMAIN
 from .coordinator import DabstracterConfigEntry
-from .entity import DabstracterEntity
+from .entity import DabstracterEntity, track_optional
 from .helpers import run_api, run_command
 
 PARALLEL_UPDATES = 1
@@ -32,27 +30,15 @@ async def async_setup_entry(
     """Add buttons; CP wake only while the charger has a CP relay set up (cp.enabled in /api/status)."""
     coordinator = entry.runtime_data
     async_add_entities(DabButton(coordinator, desc) for desc in BUTTONS)
-    shown: bool | None = None
-
-    @callback
-    def _sync_cp_wake() -> None:
-        nonlocal shown
-        enabled = coordinator.data.status_path("cp", "enabled") is True
-        if enabled == shown:
-            return
-        shown = enabled
-        if enabled:
-            async_add_entities([DabButton(coordinator, CP_WAKE)])
-            return
-        # out of the registry too, else it stays on the device page as an unavailable button;
-        # HA gives the entity_id and the user's settings back when it is added again
-        registry = er.async_get(hass)
-        unique_id = f"{entry.unique_id or entry.entry_id}_{CP_WAKE.key}"
-        if entity_id := registry.async_get_entity_id(Platform.BUTTON, DOMAIN, unique_id):
-            registry.async_remove(entity_id)
-
-    _sync_cp_wake()
-    entry.async_on_unload(coordinator.async_add_listener(_sync_cp_wake))
+    track_optional(
+        hass,
+        entry,
+        async_add_entities,
+        Platform.BUTTON,
+        CP_WAKE.key,
+        lambda d: d.status_path("cp", "enabled") is True,
+        lambda: DabButton(coordinator, CP_WAKE),
+    )
 
 
 class DabButton(DabstracterEntity, ButtonEntity):

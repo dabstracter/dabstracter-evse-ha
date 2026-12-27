@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.3
+
+- Charger: inverter protection status on the card and as a sensor (firmware 2.8.139+).
+
 ## 0.5.2
 
 - Charger: the "Wake car (CP)" button is only there if the CP relay is set up.

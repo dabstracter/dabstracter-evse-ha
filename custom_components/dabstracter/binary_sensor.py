@@ -10,13 +10,13 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntity,
     BinarySensorEntityDescription,
 )
-from homeassistant.const import EntityCategory
+from homeassistant.const import EntityCategory, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import CHARGING_STATES
 from .coordinator import DabstracterConfigEntry, DabstracterData
-from .entity import DabstracterEntity
+from .entity import DabstracterEntity, track_optional
 from .p1_coordinator import P1Coordinator
 from .p1_sensor import P1MeterOk
 
@@ -73,6 +73,13 @@ BINARY_SENSORS: tuple[DabBinaryDescription, ...] = (
     ),
 )
 
+# firmware 2.8.139+, and only while it is turned on: high grid voltage sets the current in PV / PV ECO mode
+INVERTER_PROTECTION = DabBinaryDescription(
+    key="inverter_protection",
+    translation_key="inverter_protection",
+    value_fn=lambda d: bool(d.status_path("dlm", "vg", "act")),
+)
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -85,6 +92,15 @@ async def async_setup_entry(
         async_add_entities([P1MeterOk(coordinator)])
         return
     async_add_entities(DabBinarySensor(coordinator, desc) for desc in BINARY_SENSORS)
+    track_optional(
+        hass,
+        entry,
+        async_add_entities,
+        Platform.BINARY_SENSOR,
+        INVERTER_PROTECTION.key,
+        lambda d: isinstance(d.status_path("dlm", "vg"), dict),
+        lambda: DabBinarySensor(coordinator, INVERTER_PROTECTION),
+    )
 
 
 class DabBinarySensor(DabstracterEntity, BinarySensorEntity):
@@ -117,4 +133,7 @@ class DabBinarySensor(DabstracterEntity, BinarySensorEntity):
             plan = dict(self.coordinator.data.status.get("plan") or {})
             plan.pop("car", None)
             return plan or None
+        if key == "inverter_protection":
+            vg = self.coordinator.data.status_path("dlm", "vg") or {}
+            return {"voltage": vg.get("u"), "min_current": vg.get("a") or None, "start_voltage": vg.get("up")}
         return None

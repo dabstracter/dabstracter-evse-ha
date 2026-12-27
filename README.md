@@ -9,7 +9,7 @@ offline. The package includes two phone-first Lovelace cards (`dabstracter-charg
 
 | | |
 |---|---|
-| Version | 0.5.2 ([changelog](CHANGELOG.md)) |
+| Version | 0.5.3 ([changelog](CHANGELOG.md)) |
 | Home Assistant | 2025.1 or newer (logo display needs 2026.x) |
 | Charger firmware | 2.8.76 or newer (`/api/mini`) |
 | P1 meter firmware | 0.5.65 or newer |
@@ -124,6 +124,7 @@ Inputs that are not wired on the charger (e.g. no P1 meter or inverter) stay “
 | binary_sensor | Car connected | `car_connected` | on: EV status 3–6, off: 1 (for at least 8 s). While the charge controller has no power, or in STOP / fault, the last known state stays (also after a HA restart); `live`: sure right now, `since`: since when |
 | binary_sensor | Charge limit active | `limit_active` | limit details in attributes |
 | binary_sensor | Deadline plan active | `plan_active` | plan details in attributes |
+| binary_sensor | Inverter protection active | `inverter_protection` | high grid voltage sets the charging current now; attributes: voltage, min_current, start_voltage; only there while the protection is on (firmware 2.8.139+) |
 | binary_sensor | Paused | `paused` | the pause relay has cut the charge controller's power |
 | binary_sensor | Fail-safe | `fail_safe` | diagnostic |
 | select | Mode | `mode` | MAN / PV / PV ECO / FAST |
@@ -281,7 +282,7 @@ entities:                        # optional per-role overrides
 
 Overridable roles: `status`, `power`, `current`, `session`, `mode`, `amps`, `start`, `stop`, `cpwake`,
 `band`, `band_limit`, `price`, `pv`, `grid`, `house`, `battery`, `soc`, `charging`, `limit`, `plan`,
-`today`, `month`, `total`.
+`today`, `month`, `total`, `vg`.
 
 ### Compact view (default)
 

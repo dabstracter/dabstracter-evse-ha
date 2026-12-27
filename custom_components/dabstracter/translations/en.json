@@ -297,6 +297,9 @@
       "paused": {
         "name": "Paused"
       },
+      "inverter_protection": {
+        "name": "Inverter protection active"
+      },
       "fail_safe": {
         "name": "Fail-safe / safety stop"
       },

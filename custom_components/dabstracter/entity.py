@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo, format_mac
+from homeassistant.helpers.entity import Entity
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN, MANUFACTURER, MODEL, P1_MODEL
-from .coordinator import DabstracterCoordinator
+from .coordinator import DabstracterCoordinator, DabstracterData
 from .p1_coordinator import P1Coordinator
 
 
@@ -27,6 +32,40 @@ def track_firmware(hass: HomeAssistant, entry: ConfigEntry, coordinator: Dabstra
                 registry.async_update_device(device.id, sw_version=fw)
 
     entry.async_on_unload(coordinator.async_add_listener(_update))
+
+
+@callback
+def track_optional(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+    platform: Platform,
+    key: str,
+    wanted: Callable[[DabstracterData], bool],
+    create: Callable[[], Entity],
+) -> None:
+    """Keep an entity only while the charger has its function set up, without a reload."""
+    coordinator: DabstracterCoordinator = entry.runtime_data
+    shown: bool | None = None
+
+    @callback
+    def _sync() -> None:
+        nonlocal shown
+        want = wanted(coordinator.data)
+        if want == shown:
+            return
+        shown = want
+        if want:
+            async_add_entities([create()])
+            return
+        # out of the registry too, else it stays on the device page as unavailable;
+        # HA gives the entity_id and the user's settings back when it is added again
+        registry = er.async_get(hass)
+        if entity_id := registry.async_get_entity_id(platform, DOMAIN, f"{entry.unique_id or entry.entry_id}_{key}"):
+            registry.async_remove(entity_id)
+
+    _sync()
+    entry.async_on_unload(coordinator.async_add_listener(_sync))
 
 
 class DabstracterEntity(CoordinatorEntity[DabstracterCoordinator]):

@@ -9,7 +9,7 @@ internet nélkül is működik. A csomagban két telefonra tervezett Lovelace k�
 
 | | |
 |---|---|
-| Verzió | 0.5.2 ([változásnapló](CHANGELOG.md)) |
+| Verzió | 0.5.3 ([változásnapló](CHANGELOG.md)) |
 | Home Assistant | 2025.1 vagy újabb (a logó megjelenítéséhez 2026.x) |
 | Töltő firmware | 2.8.76 vagy újabb (`/api/mini`) |
 | P1 mérő firmware | 0.5.65 vagy újabb |
@@ -127,6 +127,7 @@ Ami a töltőn nincs bekötve (pl. nincs P1 mérő vagy inverter), az „ismeret
 | binary_sensor | Autó csatlakoztatva | `car_connected` | be: EV állapot 3–6, ki: 1 (legalább 8 s-ig). Ha a töltésvezérlő nem kap áramot, vagy STOP / hiba van, az utolsó ismert állapot marad (HA-újraindítás után is); `live`: most biztos-e, `since`: mióta |
 | binary_sensor | Töltési limit aktív | `limit_active` | attribútumban a limit részletei (`type`, `value`, `remainWh`, `etaS`…) |
 | binary_sensor | Célidős töltés aktív | `plan_active` | attribútumban a terv (`deadlineHm`, `etaHm`, `reachable`…) |
+| binary_sensor | Invertervédelem aktív | `inverter_protection` | a magas hálózati feszültség miatt most a védelem adja a töltőáramot; attribútumok: voltage, min_current, start_voltage; csak bekapcsolt védelemnél van (firmware 2.8.139+) |
 | binary_sensor | Szünet | `paused` | a szünet-relé lekapcsolta a töltővezérlőt |
 | binary_sensor | Fail-safe / biztonsági leállás | `fail_safe` | diagnosztikai |
 | select | Üzemmód | `mode` | MAN / PV / PV ECO / FAST |
@@ -285,7 +286,7 @@ entities:                                  # opcionális felülírás szerepenk�
 
 Felülírható szerepek: `status`, `power`, `current`, `session`, `mode`, `amps`, `start`, `stop`, `cpwake`,
 `band`, `band_limit`, `price`, `pv`, `grid`, `house`, `battery`, `soc`, `charging`, `limit`, `plan`,
-`today`, `month`, `total`.
+`today`, `month`, `total`, `vg`.
 
 ### Kompakt nézet (alapértelmezett)
 

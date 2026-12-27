@@ -297,6 +297,9 @@
       "paused": {
         "name": "Szünet"
       },
+      "inverter_protection": {
+        "name": "Invertervédelem aktív"
+      },
       "fail_safe": {
         "name": "Fail-safe / biztonsági leállás"
       },
