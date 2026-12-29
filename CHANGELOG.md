@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0
+
+- Charger card: a box tells why the car gets the current it gets now.
+
 ## 0.5.3
 
 - Charger: inverter protection status on the card and as a sensor (firmware 2.8.139+).

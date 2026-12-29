@@ -11,8 +11,9 @@ import { flowBars, flowParts, flowSwitch, FLOW_BAR_CSS, type FlowPart } from "./
 import { bandBar, BAND_CSS } from "./band_bar";
 import { C, bandColor } from "./colors";
 import { homeMeterDay, plugOf } from "./home_day";
+import { whyBox, WHY_CSS } from "./why_current";
 
-const VERSION = "0.5.3";
+const VERSION = "0.6.0";
 
 type HassEntity = { entity_id: string; state: string; attributes: Record<string, any> };
 type EntReg = { entity_id: string; device_id?: string; platform?: string; translation_key?: string };
@@ -69,6 +70,7 @@ interface CardConfig {
   show_flow?: boolean;
   show_stats?: boolean;
   show_limits?: boolean;
+  show_why?: boolean;
   flow_view?: "bar" | "diagram";
   view?: "compact" | "full";
   entities?: Partial<Record<Role, string>>;
@@ -90,6 +92,7 @@ const I18N: Record<string, Record<string, string>> = {
     cpwake: "Wake car (CP)", limit: "Charging limit", plan: "Target time", more: "More", over: "over the limit",
     device: "Charger", title: "Title", show_band: "Show discount band", show_flow: "Show energy flow",
     show_stats: "Show today / month / total", show_limits: "Show limit and target time", flow_view: "Energy flow view",
+    show_why: "Show why this is the current",
     entities: "Entities (optional overrides)",
     mode_d0: "Manual: fixed current, no solar control.",
     mode_d1: "Solar surplus only; stops when there is not enough.",
@@ -114,6 +117,7 @@ const I18N: Record<string, Record<string, string>> = {
     cpwake: "Autó ébresztése (CP)", limit: "Töltési limit", plan: "Célidős töltés", more: "Továbbiak", over: "a sáv felett",
     device: "Töltő", title: "Cím", show_band: "Kedvezményes sáv mutatása", show_flow: "Energiafolyam mutatása",
     show_stats: "Mai / havi / összes kWh mutatása", show_limits: "Limit és célidő mutatása", flow_view: "Energiafolyam nézet",
+    show_why: "Miért ennyi az áram, mutatása",
     entities: "Entitások (opcionális felülírás)",
     mode_d0: "Kézi: fix áram, napelem-szabályozás nélkül.",
     mode_d1: "Csak napelem-többlet; ha kevés, leáll.",
@@ -221,7 +225,7 @@ class DabstracterChargerCard extends LitElement {
 
   setConfig(config: CardConfig) {
     if (!config) throw new Error("Invalid configuration");
-    this._config = { show_band: true, show_flow: true, show_stats: true, show_limits: true, ...config };
+    this._config = { show_band: true, show_flow: true, show_stats: true, show_limits: true, show_why: true, ...config };
     this._view = readView() ?? config.flow_view ?? "bar";
     this._open = readOpen();
   }
@@ -422,6 +426,7 @@ class DabstracterChargerCard extends LitElement {
           ?disabled=${unavailable || !!this._busy} @click=${() => this._mode(k)}>${label}</button>`)}</div>
         ${modeIdx >= 0 ? html`<p class="desc">${this.t("mode_d" + modeIdx)}</p>` : nothing}
         ${this._inverter(loc, modeIdx)}
+        ${this._why(loc, charging, modeIdx)}
       </div>` : nothing}
 
       ${this._amps(unavailable, modeIdx === 0)}
@@ -445,6 +450,13 @@ class DabstracterChargerCard extends LitElement {
       if (u != null) s += ` · ${Number(u).toLocaleString(loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} V`;
     }
     return html`<p class="desc vg">${this.t("vg")}: ${s}</p>`;
+  }
+
+  /** Why the car gets this much current (integration 0.6.0+); hidden without a connection, the data would be old. */
+  private _why(loc: string, charging: boolean, modeIdx: number) {
+    if (this._config!.show_why === false || !charging || (this._link && !this._link.ok)) return nothing;
+    const goFast = modeIdx === 0 && !this._busy ? () => this._mode("fast") : undefined;
+    return whyBox(this.s("current")?.attributes.why, lang(this.hass), loc, goFast);
   }
 
   private _limitText(a: Record<string, any>, loc: string) {
@@ -588,6 +600,7 @@ class DabstracterChargerCard extends LitElement {
       ${modeSt ? html`<div class="segm cseg">${MODES.map(([k, label]) => html`<button class="${modeSt.state === k ? "on" : ""} ${this._busy === "mode:" + k ? "busy" : ""}"
         ?disabled=${unavailable || !!this._busy} @click=${() => this._mode(k)}>${label}</button>`)}</div>` : nothing}
       ${this._inverter(loc, modeIdx)}
+      ${this._why(loc, charging, modeIdx)}
       <button class="cmore" aria-expanded=${this._open ? "true" : "false"} @click=${() => { this._open = !this._open; saveOpen(this._open); }}>
         ${this.t(this._open ? "less" : "details")}<span class="chev ${this._open ? "up" : ""}"></span></button>
       ${this._open ? html`<div class="cdet">
@@ -774,7 +787,7 @@ class DabstracterChargerCard extends LitElement {
     button:focus-visible, input:focus-visible { outline: 2px solid var(--dab-accent); outline-offset: 2px; }
     @media (prefers-reduced-motion: reduce) { .rbar.live::after { animation: none; display: none; } }
     @media (max-width: 420px) { .hpow { font-size: 2.3rem; } ha-card { padding: 14px; } .st b { font-size: 1rem; } }
-  `];
+  `, unsafeCSS(WHY_CSS)];
 }
 
 // ---------------------------------------------------------------------- editor
@@ -794,6 +807,7 @@ class DabstracterChargerCardEditor extends LitElement {
       { name: "view", selector: { select: { mode: "list", options: [
         { value: "compact", label: this.t("compact") }, { value: "full", label: this.t("full") }] } } },
       { type: "grid", name: "", schema: [
+        { name: "show_why", selector: { boolean: {} } },
         { name: "show_limits", selector: { boolean: {} } },
         { name: "show_band", selector: { boolean: {} } },
         { name: "show_stats", selector: { boolean: {} } },
@@ -807,14 +821,14 @@ class DabstracterChargerCardEditor extends LitElement {
   }
 
   private _label = (s: { name: string }) => {
-    const own = ["device_id", "title", "view", "show_band", "show_flow", "show_stats", "show_limits", "flow_view"];
+    const own = ["device_id", "title", "view", "show_band", "show_flow", "show_stats", "show_limits", "show_why", "flow_view"];
     if (own.includes(s.name)) return this.t(s.name === "device_id" ? "device" : s.name);
     return `${s.name} (${ROLES[s.name as Role]?.join(".") ?? ""})`;
   };
 
   protected render() {
     if (!this.hass || !this._config) return nothing;
-    const data = { view: "compact", show_band: true, show_flow: true, show_stats: true, show_limits: true, flow_view: "bar", ...this._config };
+    const data = { view: "compact", show_band: true, show_flow: true, show_stats: true, show_limits: true, show_why: true, flow_view: "bar", ...this._config };
     return html`<ha-form .hass=${this.hass} .data=${data} .schema=${this._schema} .computeLabel=${this._label}
       @value-changed=${this._changed}></ha-form>`;
   }

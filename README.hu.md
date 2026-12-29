@@ -9,7 +9,7 @@ internet nélkül is működik. A csomagban két telefonra tervezett Lovelace k�
 
 | | |
 |---|---|
-| Verzió | 0.5.3 ([változásnapló](CHANGELOG.md)) |
+| Verzió | 0.6.0 ([változásnapló](CHANGELOG.md)) |
 | Home Assistant | 2025.1 vagy újabb (a logó megjelenítéséhez 2026.x) |
 | Töltő firmware | 2.8.76 vagy újabb (`/api/mini`) |
 | P1 mérő firmware | 0.5.65 vagy újabb |
@@ -275,6 +275,7 @@ type: custom:dabstracter-charger-card
 device_id: <a töltő eszköz-azonosítója>   # elhagyható, ha csak egy töltő van
 title: Garázs                              # opcionális
 view: compact                              # compact (alapértelmezett) | full
+show_why: true                             # miért ennyi az áram (töltés közben)
 show_limits: true                          # töltési limit és célidős töltés gyorsgombokkal
 show_band: true                            # havi kedvezményes sáv
 show_stats: true                           # mai / havi / összes kWh
@@ -299,6 +300,7 @@ Egy képernyő a mindennapi használatra, a teljes kártya magasságának kb. ne
 - **egy gomb**: töltés közben STOP, egyébként START; mellette az áram −/+ gombokkal („kézi” MAN-ban, „max” a
   többi módban);
 - üzemmód-szegmensek;
+- töltés közben **miért ennyi az áram**: a biztosíték, a napelem-többlet, az autó vagy más korlátoz-e, sávval;
 - **Részletek**: csúszka, limit és célidő gyorsgombok, sáv-mérő, mai / havi / összes, energiafolyam (sáv vagy
   diagram), CP-ébresztés és a „Frissítve x mp-e” lábléc. A böngésző megjegyzi, nyitva hagytad-e. Kapcsolatvesztést
   csukott állapotban is jelez.

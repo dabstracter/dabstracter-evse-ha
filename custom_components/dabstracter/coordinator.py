@@ -17,6 +17,7 @@ from homeassistant.util import dt as dt_util
 from .api import DabstracterApi, DabstracterAuthError, DabstracterConnectionError, DabstracterError
 from .p1_coordinator import P1Coordinator
 from .plug import PlugTracker, plug_from_mini
+from .why_current import WhyTracker
 from .const import (
     CONF_ENERGY_INTERVAL,
     CONF_SCAN_INTERVAL,
@@ -40,6 +41,16 @@ def plug_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
     return Store(hass, 1, f"{DOMAIN}.plug_{entry_id}")
 
 
+def _manual_moved(old: dict[str, Any], new: dict[str, Any]) -> bool:
+    """In MAN only /api/status has the offered current: fetch it when the charging changed, not 30 s later."""
+    if new.get("mode") != 0 or not new.get("chg"):
+        return False
+    try:
+        return old.get("mode") != 0 or not old.get("chg") or abs(float(new["a"]) - float(old["a"])) > 1
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 @dataclass
 class DabstracterData:
     """Merged view of /api/mini (5 s), /api/status (30 s) and /api/energy (60 s)."""
@@ -49,6 +60,8 @@ class DabstracterData:
     energy: dict[str, Any] = field(default_factory=dict)
     # bandUsedWh kept over a short P1 outage of the charger (see _hold_band), None: as sent
     band_hold: float | None = None
+    # why the car gets the current it gets (why_current.py), None when not charging
+    why: dict[str, Any] | None = None
 
     # ---- helpers used by the entities
     def status_path(self, *keys: str) -> Any:
@@ -139,6 +152,7 @@ class DabstracterCoordinator(DataUpdateCoordinator[DabstracterData]):
         self._band_dip: datetime | None = None  # since when the charger sends less
         self._fails = 0  # consecutive polls without an answer
         self.plug = PlugTracker()
+        self._why = WhyTracker()
         self._plug_store = plug_store(hass, entry.entry_id)
         self._plug_loaded = False
         self.last_ok: datetime | None = None  # time of the last successful poll (card footer)
@@ -172,11 +186,12 @@ class DabstracterCoordinator(DataUpdateCoordinator[DabstracterData]):
             self.plug.restore(await self._plug_store.async_load())
             self._plug_loaded = True
         old = self.data or DabstracterData()
-        data = DabstracterData(mini=old.mini, status=old.status, energy=old.energy)
+        data = DabstracterData(mini=old.mini, status=old.status, energy=old.energy, why=old.why)
         force = self._force_slow or not old.status
         self._force_slow = False
         try:
             data.mini = await self.api.get_mini()
+            force = force or _manual_moved(old.mini, data.mini)
             if force or self._status_at is None or now - self._status_at >= self._status_every:
                 data.status = await self.api.get_status()
                 self._status_at = now
@@ -206,6 +221,7 @@ class DabstracterCoordinator(DataUpdateCoordinator[DabstracterData]):
         self._fails = 0
         self.last_ok = dt_util.utcnow()
         data.band_hold = self._hold_band(data.cost.get("usedWh"), now)
+        data.why = self._why.step(data.mini, data.status, now)
         if self.plug.step(plug_from_mini(data.mini), now):
             await self._plug_store.async_save(self.plug.as_dict())
         return data

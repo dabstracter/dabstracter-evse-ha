@@ -96,6 +96,7 @@ SENSORS: tuple[DabSensorDescription, ...] = (
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
         suggested_display_precision=1,
         value_fn=lambda d: _num(d.mini.get("a")),
+        attrs_fn=lambda d: {"why": d.why} if d.why else None,
     ),
     DabSensorDescription(
         key="set_current",
@@ -280,6 +281,8 @@ async def async_setup_entry(
 
 class DabSensor(DabstracterEntity, SensorEntity):
     """One value of the charger."""
+
+    _unrecorded_attributes = frozenset({"why"})  # for the card, it changes with every poll
 
     entity_description: DabSensorDescription
 

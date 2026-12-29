@@ -9,7 +9,7 @@ offline. The package includes two phone-first Lovelace cards (`dabstracter-charg
 
 | | |
 |---|---|
-| Version | 0.5.3 ([changelog](CHANGELOG.md)) |
+| Version | 0.6.0 ([changelog](CHANGELOG.md)) |
 | Home Assistant | 2025.1 or newer (logo display needs 2026.x) |
 | Charger firmware | 2.8.76 or newer (`/api/mini`) |
 | P1 meter firmware | 0.5.65 or newer |
@@ -271,6 +271,7 @@ type: custom:dabstracter-charger-card
 device_id: <charger device id>   # optional if you have only one charger
 title: Garage                    # optional
 view: compact                    # compact (default) | full
+show_why: true                   # why this is the current (while charging)
 show_limits: true                # charge limit + deadline plan quick actions
 show_band: true                  # monthly discounted band
 show_stats: true                 # today / month / total kWh
@@ -295,6 +296,7 @@ One screen for daily use, about a quarter of the height of the full card:
 - **one action button**: STOP while charging, START otherwise; the current with −/+ next to it
   (“manual” in MAN, “max” in the other modes);
 - mode segments;
+- while charging, **why this is the current**: limited by the fuse, the solar surplus, the car or something else, with a bar;
 - **Details**: the slider, limit and target-time quick actions, band meter, today / month / total, energy flow
   (bar or diagram), CP wake, and the “Updated x s ago” footer. The browser remembers whether it was open.
   A lost connection is shown even when Details is closed.
