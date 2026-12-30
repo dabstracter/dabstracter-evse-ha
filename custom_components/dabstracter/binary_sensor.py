@@ -127,6 +127,14 @@ class DabBinarySensor(DabstracterEntity, BinarySensorEntity):
         if key == "car_connected":
             plug = self.coordinator.plug
             return {"live": plug.live, "since": plug.since.isoformat() if plug.since else None}
+        if key == "paused":
+            # relay: this charger can cut the controller's power; starting: power is back, no answer yet
+            data, power = self.coordinator.data, self.coordinator.power
+            return {
+                "relay": bool(data.status_path("mb", "relayMode")),
+                "starting": bool(data.mini.get("paused")) and data.status_path("mb", "pwr") == 3,
+                "since": power.since.isoformat() if power.since else None,
+            }
         if key == "limit_active":
             return self.coordinator.data.status.get("limit") or None
         if key == "plan_active":

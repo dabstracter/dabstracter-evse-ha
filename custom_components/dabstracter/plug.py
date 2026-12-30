@@ -62,3 +62,32 @@ class PlugTracker:
                 return False
         self.plugged, self.since, self.live, self._off_since = now_in, now, True, None
         return True
+
+
+class PowerTracker:
+    """Whether the charge controller has power (pause relay), and since when; None: not known since when."""
+
+    def __init__(self) -> None:
+        """Nothing known yet."""
+        self.on: bool | None = None
+        self.since: datetime | None = None
+
+    def restore(self, saved: Any) -> None:
+        """Take over what was saved; anything unexpected is ignored."""
+        if not isinstance(saved, dict) or not isinstance(saved.get("on"), bool):
+            return
+        self.on = saved["on"]
+        self.since = dt_util.parse_datetime(str(saved.get("at")))
+
+    def as_dict(self) -> dict[str, Any]:
+        """For the storage."""
+        return {"on": self.on, "at": self.since.isoformat() if self.since else None}
+
+    def step(self, paused: Any, now: datetime) -> bool:
+        """Take the "paused" value of one answer; True when the state changed."""
+        if not isinstance(paused, bool) or self.on is (not paused):
+            return False
+        # the first answer ever: it may have been so for a long time
+        self.since = None if self.on is None else now
+        self.on = not paused
+        return True

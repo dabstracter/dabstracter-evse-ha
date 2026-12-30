@@ -16,7 +16,7 @@ from homeassistant.util import dt as dt_util
 
 from .api import DabstracterApi, DabstracterAuthError, DabstracterConnectionError, DabstracterError
 from .p1_coordinator import P1Coordinator
-from .plug import PlugTracker, plug_from_mini
+from .plug import PlugTracker, PowerTracker, plug_from_mini
 from .why_current import WhyTracker
 from .const import (
     CONF_ENERGY_INTERVAL,
@@ -37,7 +37,7 @@ type DabstracterConfigEntry = ConfigEntry[DabstracterCoordinator | P1Coordinator
 
 
 def plug_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
-    """Where the last known plug state of a charger is kept."""
+    """Where the last known plug and power state of a charger is kept."""
     return Store(hass, 1, f"{DOMAIN}.plug_{entry_id}")
 
 
@@ -152,6 +152,7 @@ class DabstracterCoordinator(DataUpdateCoordinator[DabstracterData]):
         self._band_dip: datetime | None = None  # since when the charger sends less
         self._fails = 0  # consecutive polls without an answer
         self.plug = PlugTracker()
+        self.power = PowerTracker()
         self._why = WhyTracker()
         self._plug_store = plug_store(hass, entry.entry_id)
         self._plug_loaded = False
@@ -183,7 +184,9 @@ class DabstracterCoordinator(DataUpdateCoordinator[DabstracterData]):
     async def _async_update_data(self) -> DabstracterData:
         now = dt_util.utcnow()
         if not self._plug_loaded:
-            self.plug.restore(await self._plug_store.async_load())
+            saved = await self._plug_store.async_load()
+            self.plug.restore(saved)
+            self.power.restore(saved.get("power") if isinstance(saved, dict) else None)
             self._plug_loaded = True
         old = self.data or DabstracterData()
         data = DabstracterData(mini=old.mini, status=old.status, energy=old.energy, why=old.why)
@@ -222,6 +225,7 @@ class DabstracterCoordinator(DataUpdateCoordinator[DabstracterData]):
         self.last_ok = dt_util.utcnow()
         data.band_hold = self._hold_band(data.cost.get("usedWh"), now)
         data.why = self._why.step(data.mini, data.status, now)
-        if self.plug.step(plug_from_mini(data.mini), now):
-            await self._plug_store.async_save(self.plug.as_dict())
+        changed = self.plug.step(plug_from_mini(data.mini), now)
+        if self.power.step(data.mini.get("paused"), now) or changed:
+            await self._plug_store.async_save({**self.plug.as_dict(), "power": self.power.as_dict()})
         return data

@@ -9,7 +9,7 @@ offline. The package includes two phone-first Lovelace cards (`dabstracter-charg
 
 | | |
 |---|---|
-| Version | 0.6.0 ([changelog](CHANGELOG.md)) |
+| Version | 0.7.0 ([changelog](CHANGELOG.md)) |
 | Home Assistant | 2025.1 or newer (logo display needs 2026.x) |
 | Charger firmware | 2.8.76 or newer (`/api/mini`) |
 | P1 meter firmware | 0.5.65 or newer |
@@ -125,7 +125,7 @@ Inputs that are not wired on the charger (e.g. no P1 meter or inverter) stay “
 | binary_sensor | Charge limit active | `limit_active` | limit details in attributes |
 | binary_sensor | Deadline plan active | `plan_active` | plan details in attributes |
 | binary_sensor | Inverter protection active | `inverter_protection` | high grid voltage sets the charging current now; attributes: voltage, min_current, start_voltage; only there while the protection is on (firmware 2.8.139+) |
-| binary_sensor | Paused | `paused` | the pause relay has cut the charge controller's power |
+| binary_sensor | Paused | `paused` | the pause relay has cut the charge controller's power; attributes: relay, starting, since |
 | binary_sensor | Fail-safe | `fail_safe` | diagnostic |
 | select | Mode | `mode` | MAN / PV / PV ECO / FAST |
 | number | Max current | `max_current` | manual current in MAN, upper cap otherwise; `minA` … installation max (firmware 2.8.113+, else 32 A) |
@@ -283,18 +283,19 @@ entities:                        # optional per-role overrides
 
 Overridable roles: `status`, `power`, `current`, `session`, `mode`, `amps`, `start`, `stop`, `cpwake`,
 `band`, `band_limit`, `price`, `pv`, `grid`, `house`, `battery`, `soc`, `charging`, `limit`, `plan`,
-`today`, `month`, `total`, `vg`.
+`today`, `month`, `total`, `vg`, `paused`.
 
 ### Compact view (default)
 
-One screen for daily use, about a quarter of the height of the full card:
+One screen for daily use, about a third of the height of the full card:
 
-- status and mode on the left, power large on the right; under them current, session kWh, duration and cost;
-  “Plug in the car” when ready and nothing is plugged in;
+- status on the left, power large on the right; under them current, session kWh, duration and cost;
+  when not charging, what it waits for, and with a pause relay how long the controller has had power;
+- **three steps**: Power → Car → Charging; a finished step is green (without a pause relay the first is the charger);
 - a thin **energy rail** showing where the power comes from (solar / grid / battery colours), with the values
   and small badges: discount band %, active limit, target time. It shimmers while the car is charging;
-- **one action button**: STOP while charging, START otherwise; the current with −/+ next to it
-  (“manual” in MAN, “max” in the other modes);
+- **START / STOP**: only STOP while charging; both while there is something to stop (the controller has power, or the
+  charger may start again by itself); only START after a manual stop. The current with −/+ is below;
 - mode segments;
 - while charging, **why this is the current**: limited by the fuse, the solar surplus, the car or something else, with a bar;
 - **Details**: the slider, limit and target-time quick actions, band meter, today / month / total, energy flow

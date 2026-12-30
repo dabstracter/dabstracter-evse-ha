@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.0
+
+- Charger card, compact view: Power, Car, Charging steps; STOP is also there when the car is not charging.
+
 ## 0.6.0
 
 - Charger card: a box tells why the car gets the current it gets now.

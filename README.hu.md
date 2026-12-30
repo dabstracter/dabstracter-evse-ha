@@ -9,7 +9,7 @@ internet nélkül is működik. A csomagban két telefonra tervezett Lovelace k�
 
 | | |
 |---|---|
-| Verzió | 0.6.0 ([változásnapló](CHANGELOG.md)) |
+| Verzió | 0.7.0 ([változásnapló](CHANGELOG.md)) |
 | Home Assistant | 2025.1 vagy újabb (a logó megjelenítéséhez 2026.x) |
 | Töltő firmware | 2.8.76 vagy újabb (`/api/mini`) |
 | P1 mérő firmware | 0.5.65 vagy újabb |
@@ -128,7 +128,7 @@ Ami a töltőn nincs bekötve (pl. nincs P1 mérő vagy inverter), az „ismeret
 | binary_sensor | Töltési limit aktív | `limit_active` | attribútumban a limit részletei (`type`, `value`, `remainWh`, `etaS`…) |
 | binary_sensor | Célidős töltés aktív | `plan_active` | attribútumban a terv (`deadlineHm`, `etaHm`, `reachable`…) |
 | binary_sensor | Invertervédelem aktív | `inverter_protection` | a magas hálózati feszültség miatt most a védelem adja a töltőáramot; attribútumok: voltage, min_current, start_voltage; csak bekapcsolt védelemnél van (firmware 2.8.139+) |
-| binary_sensor | Szünet | `paused` | a szünet-relé lekapcsolta a töltővezérlőt |
+| binary_sensor | Szünet | `paused` | a szünet-relé lekapcsolta a töltővezérlőt; attribútumok: relay, starting, since |
 | binary_sensor | Fail-safe / biztonsági leállás | `fail_safe` | diagnosztikai |
 | select | Üzemmód | `mode` | MAN / PV / PV ECO / FAST |
 | number | Max. áram | `max_current` | MAN-ban a kézi áram, más módban a felső korlát (mint a töltő +/- gombja); `minA` … telepítési max. áram (firmware 2.8.113+, különben 32 A) |
@@ -287,18 +287,19 @@ entities:                                  # opcionális felülírás szerepenk�
 
 Felülírható szerepek: `status`, `power`, `current`, `session`, `mode`, `amps`, `start`, `stop`, `cpwake`,
 `band`, `band_limit`, `price`, `pv`, `grid`, `house`, `battery`, `soc`, `charging`, `limit`, `plan`,
-`today`, `month`, `total`, `vg`.
+`today`, `month`, `total`, `vg`, `paused`.
 
 ### Kompakt nézet (alapértelmezett)
 
-Egy képernyő a mindennapi használatra, a teljes kártya magasságának kb. negyede:
+Egy képernyő a mindennapi használatra, a teljes kártya magasságának kb. harmada:
 
-- balra az állapot és az üzemmód, jobbra nagyban a teljesítmény; alattuk áram, munkamenet kWh, idő és költség;
-  „Csatlakoztasd az autót”, ha a töltő kész, de nincs autó;
+- balra az állapot, jobbra nagyban a teljesítmény; alattuk áram, munkamenet kWh, idő és költség;
+  álló töltésnél az, hogy mire vár, és szünet-relénél az, hogy az EKEPC2 mióta van áram alatt;
+- **három lépés**: Táp → Autó → Töltés, ami kész, az zöld (szünet-relé nélkül az első lépés maga a töltő);
 - vékony **energiasín**: honnan jön az áram (napelem / hálózat / akku színei), az értékekkel és kis jelzésekkel:
   kedvezményes sáv %, aktív limit, célidő. Töltés közben finoman áramlik;
-- **egy gomb**: töltés közben STOP, egyébként START; mellette az áram −/+ gombokkal („kézi” MAN-ban, „max” a
-  többi módban);
+- **START / STOP**: töltés közben csak STOP; állva mindkettő, amíg van mit leállítani (a vezérlő áram alatt van,
+  vagy a töltő magától újraindulhat); kézzel leállítva csak START. Alatta az áram −/+ gombokkal;
 - üzemmód-szegmensek;
 - töltés közben **miért ennyi az áram**: a biztosíték, a napelem-többlet, az autó vagy más korlátoz-e, sávval;
 - **Részletek**: csúszka, limit és célidő gyorsgombok, sáv-mérő, mai / havi / összes, energiafolyam (sáv vagy

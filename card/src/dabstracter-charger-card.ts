@@ -11,9 +11,10 @@ import { flowBars, flowParts, flowSwitch, FLOW_BAR_CSS, type FlowPart } from "./
 import { bandBar, BAND_CSS } from "./band_bar";
 import { C, bandColor } from "./colors";
 import { homeMeterDay, plugOf } from "./home_day";
+import { stepsRow, STEPS_CSS, type Step } from "./steps";
 import { whyBox, WHY_CSS } from "./why_current";
 
-const VERSION = "0.6.0";
+const VERSION = "0.7.0";
 
 type HassEntity = { entity_id: string; state: string; attributes: Record<string, any> };
 type EntReg = { entity_id: string; device_id?: string; platform?: string; translation_key?: string };
@@ -30,7 +31,7 @@ type Hass = {
 
 type Role =
   | "status" | "power" | "current" | "session" | "mode" | "amps" | "start" | "stop" | "cpwake"
-  | "band" | "band_limit" | "price" | "pv" | "grid" | "house" | "battery" | "soc" | "charging" | "limit" | "plan" | "plug" | "vg"
+  | "band" | "band_limit" | "price" | "pv" | "grid" | "house" | "battery" | "soc" | "charging" | "limit" | "plan" | "plug" | "paused" | "vg"
   | "today" | "month" | "total";
 
 // role -> [domain, translation_key]
@@ -56,6 +57,7 @@ const ROLES: Record<Role, [string, string]> = {
   limit: ["binary_sensor", "limit_active"],
   plan: ["binary_sensor", "plan_active"],
   plug: ["binary_sensor", "car_connected"],
+  paused: ["binary_sensor", "paused"],
   vg: ["binary_sensor", "inverter_protection"],
   today: ["sensor", "today_energy"],
   month: ["sensor", "month_energy"],
@@ -103,11 +105,14 @@ const I18N: Record<string, Record<string, string>> = {
     updated: "Updated {t} ago", offline: "No connection to the charger · last data {t} ago", now: "just now",
     s: "{n} s", m: "{n} min", h: "{h} h {m} min", limit_set: "Limit set", plan_set: "Target time set",
     details: "Details", less: "Less", plug_in: "Plug in the car", view: "Layout", compact: "Compact", full: "Full",
-    band_short: "Band", limit_short: "Limit", plan_short: "Ready by", nothing_flows: "No power flow", manual: "manual", cap: "max",
+    band_short: "Band", limit_short: "Limit", plan_short: "Ready by", nothing_flows: "No power flow",
     min_short: "min", self: "self", pv_long: "Solar", house_tot: "House total", grid_in: "From grid",
     bat_chg: "Charging", bat_dis: "Discharging", ev_own: "{n} % own",
     vg: "Inverter protection", vg_watch: "watching", vg_on: "on", vg_act: "active", vg_min: "active, at least {a} A",
-    vg_mode: "on, but it does not work in this mode (PV and PV ECO only)",
+    ctl_on: "Controller has power", ctl_off: "Controller power is off", ctl_boot: "Controller is starting",
+    wait_sun: "Waiting for solar surplus", wait_auto: "May start again by itself",
+    st_power: "Power", st_chg: "Charging", st_on: "on", st_off: "off", st_boot: "starting", st_ready: "ready", st_stopped: "stopped",
+    st_fault: "fault", st_in: "plugged in", st_out: "none", st_unseen: "not seen", st_wait: "waiting", st_idle: "idle",
   },
   hu: {
     start: "START", stop: "STOP", mode: "Üzemmód", cur_man: "Kézi áram", cur_cap: "Max. áram",
@@ -128,11 +133,14 @@ const I18N: Record<string, Record<string, string>> = {
     updated: "Frissítve {t}", offline: "Nincs kapcsolat a töltővel · utolsó adat {t}", now: "most",
     s: "{n} mp-e", m: "{n} perce", h: "{h} ó {m} perce", limit_set: "Limit beállítva", plan_set: "Célidő beállítva",
     details: "Részletek", less: "Kevesebb", plug_in: "Csatlakoztasd az autót", view: "Elrendezés", compact: "Kompakt", full: "Teljes",
-    band_short: "Sáv", limit_short: "Limit", plan_short: "Kész", nothing_flows: "Nincs energiaáramlás", manual: "kézi", cap: "max",
+    band_short: "Sáv", limit_short: "Limit", plan_short: "Kész", nothing_flows: "Nincs energiaáramlás",
     min_short: "perc", self: "önellátás", pv_long: "Napelem", house_tot: "Ház összesen", grid_in: "Hálózatból",
     bat_chg: "Akku töltés", bat_dis: "Akku kisütés", ev_own: "{n} % saját",
     vg: "Invertervédelem", vg_watch: "figyel", vg_on: "bekapcsolva", vg_act: "aktív", vg_min: "aktív, legalább {a} A",
-    vg_mode: "bekapcsolva, de ebben a módban nem működik (csak PV és PV ECO)",
+    ctl_on: "EKEPC2 áram alatt", ctl_off: "EKEPC2 áramtalanítva", ctl_boot: "Az EKEPC2 indul",
+    wait_sun: "Napelem-többletre vár", wait_auto: "Magától újraindulhat",
+    st_power: "Táp", st_chg: "Töltés", st_on: "be", st_off: "ki", st_boot: "indul", st_ready: "kész", st_stopped: "leállítva",
+    st_fault: "hiba", st_in: "bedugva", st_out: "nincs", st_unseen: "nem látja", st_wait: "vár", st_idle: "áll",
   },
 };
 
@@ -230,7 +238,7 @@ class DabstracterChargerCard extends LitElement {
     this._open = readOpen();
   }
 
-  getCardSize() { return this._config?.view === "full" ? 9 : this._open ? 8 : 4; }
+  getCardSize() { return this._config?.view === "full" ? 9 : this._open ? 9 : 5; }
   getGridOptions() { return { columns: 12, min_columns: 6, rows: "auto" }; }
 
   connectedCallback() {
@@ -438,17 +446,13 @@ class DabstracterChargerCard extends LitElement {
     </ha-card>`;
   }
 
-  /** Inverter protection of the charger: the entity is only there while it is turned on. */
+  /** Inverter protection of the charger: the entity is only there while it is turned on, and it works in PV and PV ECO mode. */
   private _inverter(loc: string, modeIdx: number) {
     const st = this.s("vg");
-    if (!st || (st.state !== "on" && st.state !== "off")) return nothing;
+    if (!st || (st.state !== "on" && st.state !== "off") || modeIdx === 0 || modeIdx === 3) return nothing;
     const { voltage: u, min_current: a } = st.attributes;
-    let s: string;
-    if (modeIdx === 0 || modeIdx === 3) s = this.t("vg_mode");
-    else {
-      s = st.state === "on" ? (a ? this.t("vg_min", { a }) : this.t("vg_act")) : this.t(u != null ? "vg_watch" : "vg_on");
-      if (u != null) s += ` · ${Number(u).toLocaleString(loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} V`;
-    }
+    let s = st.state === "on" ? (a ? this.t("vg_min", { a }) : this.t("vg_act")) : this.t(u != null ? "vg_watch" : "vg_on");
+    if (u != null) s += ` · ${Number(u).toLocaleString(loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} V`;
     return html`<p class="desc vg">${this.t("vg")}: ${s}</p>`;
   }
 
@@ -564,41 +568,55 @@ class DabstracterChargerCard extends LitElement {
   }
 
   // ------------------------------------------------------------------ compact view
-  // Everything for daily use in one screen: state + power, the energy rail, one action button with the
-  // current next to it, the mode. The rest (slider, limit, target time, band, stats, full flow) opens
-  // under "Details"; the browser remembers whether it was open.
+  // Everything for daily use in one screen: state + power, the three steps of a charge, START / STOP, current,
+  // mode. The rest (slider, limit, target time, band, stats, full flow) opens under "Details"; the browser
+  // remembers whether it was open.
   private _compact(c: {
     loc: string; unavailable: boolean; cls: string; charging: boolean; stText: string; modeSt?: HassEntity;
     modeIdx: number; pw: number | null; pv: string; pu: string; sub: string[]; st: string;
   }) {
-    const { loc, unavailable, cls, charging, stText, modeSt, modeIdx, pv, pu } = c;
-    const sub = c.sub.length ? c.sub : c.st === "ready" && !unavailable ? [this.t("plug_in")] : [];
-    const action = charging ? "stop" : "start";
+    const { loc, unavailable, cls, charging, stText, modeSt, modeIdx, pv, pu, st } = c;
+    const pause = this.s("paused");
+    const relay = !!pause?.attributes.relay, starting = !!pause?.attributes.starting;
+    // the controller has power: always without a pause relay
+    const powered = !relay || pause!.state !== "on" || starting;
+    // STOP has nothing left to do only when stopped by hand and, with a relay, the controller is off too; in the
+    // other modes a stopped charger may start again by itself
+    const atRest = st === "stopped" && modeIdx === 0 && !(relay && powered);
+    const sub = [...c.sub];
+    if (!charging && !unavailable) {
+      if (relay && powered) {
+        const at = pause!.attributes.since ? Date.parse(pause!.attributes.since) : NaN;
+        sub.push(starting ? this.t("ctl_boot") : this.t("ctl_on") + (Number.isFinite(at) ? ` · ${this._dur(Math.max(0, (Date.now() - at) / 1000))}` : ""));
+      } else if (st === "stopped" && modeIdx > 0) sub.push(this.t(modeIdx === 1 ? "wait_sun" : "wait_auto"));
+      else if (relay) sub.push(this.t("ctl_off"));
+      else if (st === "ready" && !sub.length) sub.push(this.t("plug_in"));
+    }
+    const btn = (role: "start" | "stop", quiet = false) => html`<button class="cbtn ${role} ${quiet ? "quiet" : ""} ${this._busy === role ? "busy" : ""}"
+      ?disabled=${unavailable || !this._ents[role] || !!this._busy} @click=${() => this._press(role)}>${this.t(role)}</button>`;
     const ampSt = this.s("amps");
     const ampVal = this._pendingA ?? num(ampSt);
     const offline = this._link && !this._link.ok;
     return html`<ha-card class="cmp ${cls}">
       ${this._config!.title ? html`<div class="title">${this._config!.title}</div>` : nothing}
       <div class="ch">
-        <div class="cs">
-          <span class="hdot ${unavailable ? "flt" : cls}"></span><span class="cst">${stText}</span>
-          ${modeIdx >= 0 ? html`<span class="hmode">${MODES[modeIdx][1]}</span>` : nothing}
-        </div>
+        <div class="cs"><span class="cst">${stText}</span></div>
         <div class="cpw ${sub.length ? "two" : ""}">${pv}<small>${pu}</small></div>
         ${sub.length ? html`<div class="csub">${sub.map((x) => html`<span>${x}</span>`)}</div>` : nothing}
       </div>
+      ${stepsRow(this._steps({ loc, unavailable, fault: cls === "flt", charging, st, modeIdx, relay, powered, starting }))}
       ${this._rail(loc, c.pw, charging)}
-      <div class="cact">
-        <button class="cbtn ${action} ${this._busy === action ? "busy" : ""}" ?disabled=${unavailable || !this._ents[action] || !!this._busy}
-          @click=${() => this._press(action)}>${this.t(action)}</button>
-        ${ampSt ? html`<div class="camp ${this._pendingA != null ? "dirty" : ""}">
-          <button ?disabled=${unavailable} @click=${() => this._step(-1)} aria-label="−1 A">−</button>
-          <div class="cav"><b>${ampVal ?? "—"}<small>A</small></b><span>${this.t(modeIdx === 0 ? "manual" : "cap")}</span></div>
-          <button ?disabled=${unavailable} @click=${() => this._step(1)} aria-label="+1 A">+</button>
-        </div>` : nothing}
+      <div class="cact ${charging || atRest ? "one" : ""}">
+        ${charging ? btn("stop") : html`${btn("start")}${atRest ? nothing : btn("stop", true)}`}
       </div>
+      ${ampSt ? html`<div class="crow"><span>${this.t(modeIdx === 0 ? "cur_man" : "cur_cap")}</span>
+        <div class="camp ${this._pendingA != null ? "dirty" : ""}">
+          <button ?disabled=${unavailable} @click=${() => this._step(-1)} aria-label="−1 A">−</button>
+          <b>${ampVal ?? "—"}<small>A</small></b>
+          <button ?disabled=${unavailable} @click=${() => this._step(1)} aria-label="+1 A">+</button>
+        </div></div>` : nothing}
       ${modeSt ? html`<div class="segm cseg">${MODES.map(([k, label]) => html`<button class="${modeSt.state === k ? "on" : ""} ${this._busy === "mode:" + k ? "busy" : ""}"
-        ?disabled=${unavailable || !!this._busy} @click=${() => this._mode(k)}>${label}</button>`)}</div>` : nothing}
+        aria-pressed=${modeSt.state === k ? "true" : "false"} ?disabled=${unavailable || !!this._busy} @click=${() => this._mode(k)}>${label}</button>`)}</div>` : nothing}
       ${this._inverter(loc, modeIdx)}
       ${this._why(loc, charging, modeIdx)}
       <button class="cmore" aria-expanded=${this._open ? "true" : "false"} @click=${() => { this._open = !this._open; saveOpen(this._open); }}>
@@ -614,6 +632,31 @@ class DabstracterChargerCard extends LitElement {
         ${this._footer()}
       </div>` : offline ? this._footer() : nothing}
     </ha-card>`;
+  }
+
+  /** Power -> car -> charging. Without a pause relay the first step is the charger itself. */
+  private _steps(c: {
+    loc: string; unavailable: boolean; fault: boolean; charging: boolean; st: string; modeIdx: number;
+    relay: boolean; powered: boolean; starting: boolean;
+  }): Step[] {
+    const { unavailable, fault, charging, st, relay } = c;
+    const none = "—";
+    const first: Step = { ico: relay ? "power" : "charger", label: this.t(relay ? "st_power" : "device"), value: none, tone: "" };
+    const car: Step = { ico: "car", label: this.t("ev"), value: none, tone: "" };
+    const chg: Step = { ico: "bolt", label: this.t("st_chg"), value: none, tone: "" };
+    if (unavailable) return [first, car, chg];
+    if (fault) Object.assign(first, { value: this.t("st_fault"), tone: "bad" });
+    else if (relay) Object.assign(first, { value: this.t(c.starting ? "st_boot" : c.powered ? "st_on" : "st_off"), tone: c.powered && !c.starting ? "on" : "" });
+    else Object.assign(first, st === "stopped" ? { value: this.t("st_stopped") } : { value: this.t("st_ready"), tone: "on" });
+    // the charger sees the car only while its controller has power and is not stopped
+    const plug = this.s("plug"), inUse = charging || st === "connected" || st === "connected_b2";
+    const sure = inUse || st === "ready" || !!plug?.attributes.live;
+    const plugged = inUse || (st !== "ready" && plug?.state === "on");
+    Object.assign(car, !sure ? { value: this.t("st_unseen") } : plugged ? { value: this.t("st_in"), tone: "on" } : { value: this.t("st_out") });
+    const a = num(this.s("current"));
+    if (charging) Object.assign(chg, { value: a == null ? this.t("st_on") : `${a.toLocaleString(c.loc, { maximumFractionDigits: 1 })} A`, tone: "live" });
+    else chg.value = this.t(inUse || (st === "stopped" && c.modeIdx > 0) ? "st_wait" : "st_idle");
+    return [first, car, chg];
   }
 
   /** Thin bar of where the power comes from, plus the most important figures. */
@@ -670,7 +713,7 @@ class DabstracterChargerCard extends LitElement {
       : html`<div class="foot err">${this.t("offline", { t: ago })}</div>`;
   }
 
-  static styles = [unsafeCSS(ICON_CSS), unsafeCSS(FLOW_SCENE_CSS), unsafeCSS(FLOW_BAR_CSS), unsafeCSS(BAND_CSS), css`
+  static styles = [unsafeCSS(ICON_CSS), unsafeCSS(FLOW_SCENE_CSS), unsafeCSS(FLOW_BAR_CSS), unsafeCSS(BAND_CSS), unsafeCSS(STEPS_CSS), css`
     :host { --dab-green: #10b981; --dab-red: #f87171; --dab-amber: #f59e0b; --dab-accent: var(--primary-color, #38bdf8); }
     ha-card { padding: 16px; }
     .title { font-size: 1.1rem; font-weight: 700; margin-bottom: 8px; }
@@ -747,12 +790,12 @@ class DabstracterChargerCard extends LitElement {
     /* compact view */
     ha-card.cmp { padding: 14px 16px 6px; }
     .ch { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; }
-    .cs { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 700; font-size: 1rem; }
+    .cs { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 700; font-size: 1.1rem; }
     .cst { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .cpw.two { grid-row: span 2; }
     .cpw { font-size: 2.15rem; font-weight: 800; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; text-align: right; }
     .cpw small { font-size: .95rem; font-weight: 700; color: var(--secondary-text-color); margin-left: 3px; letter-spacing: 0; }
-    .csub { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 3px 0 0 20px; color: var(--secondary-text-color); font-size: .82rem; font-variant-numeric: tabular-nums; }
+    .csub { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 3px 0 0; color: var(--secondary-text-color); font-size: .82rem; font-variant-numeric: tabular-nums; }
     .rail { margin-top: 12px; }
     .rbar { position: relative; display: flex; gap: 2px; height: 6px; border-radius: 3px; overflow: hidden; background: rgba(128,128,128,.16); }
     .rbar i { display: block; min-width: 3px; transition: flex .6s; }
@@ -764,18 +807,19 @@ class DabstracterChargerCard extends LitElement {
     .rsrc i { width: 7px; height: 7px; border-radius: 50%; }
     .pills { display: flex; gap: 6px; flex: none; }
     .pill { padding: 2px 8px; border-radius: 999px; font-weight: 700; font-size: .75rem; white-space: nowrap; color: var(--pc); background: color-mix(in srgb, var(--pc) 14%, transparent); }
-    .cact { display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-top: 14px; }
+    .cact { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+    .cact.one { grid-template-columns: 1fr; }
     .cbtn { position: relative; height: 52px; border: 0; border-radius: 14px; font: inherit; font-size: 1.1rem; font-weight: 800; letter-spacing: .08em; cursor: pointer; touch-action: manipulation; transition: background .25s, transform .1s; }
     .cbtn:active:not(:disabled) { transform: scale(.98); }
     .cbtn.start { background: var(--dab-green); color: #04150f; }
     .cbtn.stop { background: var(--dab-red); color: #1a0505; }
-    .camp { display: grid; grid-template-columns: 40px auto 40px; align-items: center; height: 52px; border-radius: 14px; border: 1px solid var(--divider-color); overflow: hidden; }
+    .cbtn.quiet { background: transparent; color: var(--primary-text-color); box-shadow: inset 0 0 0 2px rgba(248,113,113,.6); }
+    .crow { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; color: var(--secondary-text-color); font-size: .88rem; }
+    .camp { display: grid; grid-template-columns: 44px 56px 44px; align-items: center; height: 46px; flex: none; border-radius: 14px; border: 1px solid var(--divider-color); overflow: hidden; }
     .camp button { height: 100%; border: 0; background: none; color: var(--primary-text-color); font-size: 1.4rem; cursor: pointer; touch-action: manipulation; }
     .camp button:active:not(:disabled) { background: rgba(128,128,128,.14); }
-    .cav { display: flex; flex-direction: column; align-items: center; min-width: 44px; line-height: 1.05; }
-    .cav b { font-size: 1.25rem; font-weight: 800; font-variant-numeric: tabular-nums; }
-    .cav b small { font-size: .75rem; color: var(--secondary-text-color); margin-left: 1px; }
-    .cav span { font-size: .68rem; color: var(--secondary-text-color); }
+    .camp b { text-align: center; font-size: 1.25rem; font-weight: 800; color: var(--primary-text-color); font-variant-numeric: tabular-nums; }
+    .camp b small { font-size: .75rem; color: var(--secondary-text-color); margin-left: 2px; }
     .camp.dirty b { color: var(--dab-accent); }
     .cseg { margin-top: 10px; padding: 3px; gap: 3px; }
     .cseg button { min-height: 38px; font-size: .85rem; }

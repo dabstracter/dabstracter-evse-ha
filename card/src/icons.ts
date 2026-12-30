@@ -24,6 +24,7 @@ const ICONS = {
   "car": `<path d="M4 16.500v-3.500l2-5h12l2 5v3.500M4 16.500h16M5.500 16.500v2.500M18.500 16.500v2.500M4.500 13h15"/>`,
   "charger": `<rect x="5" y="3" width="9" height="18" rx="2"/><path d="M8 7.5h3M9.5 11l-1.5 3h3l-1.5 3"/><path d="M14 9h2.5a2 2 0 0 1 2 2v5.5a1.5 1.5 0 0 0 3 0V8l-2-2.5"/>`,
   "plug": `<path d="M9 2.5v4.5M15 2.5v4.5M6 7h12v4a6 6 0 0 1-12 0V7zM12 17v4.5"/>`,
+  "power": `<path d="M12 3.500v8"/><path d="M7 6.300a8 8 0 1 0 10 0"/>`,
   "play": `<path d="M8 5.5v13l10-6.5-10-6.5z"/>`,
   "stop": `<rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/>`,
   "flow": `<circle cx="5.5" cy="12" r="2.5"/><circle cx="18.5" cy="6" r="2.5"/><circle cx="18.5" cy="18" r="2.5"/><path d="M8 12h4l4-5M12 12l4 5"/>`,
