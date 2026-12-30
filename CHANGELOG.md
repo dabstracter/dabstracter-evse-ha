@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1
+
+- Charger card: nicer car icon, clearer texts.
+
 ## 0.7.0
 
 - Charger card, compact view: Power, Car, Charging steps; STOP is also there when the car is not charging.

@@ -21,7 +21,8 @@ const ICONS = {
   "breaker": `<rect x="7" y="3" width="10" height="18" rx="1.5"/><path d="M12 8v5M10 16.5h4"/>`,
   "cloud": `<path d="M7 18a4.500 4.500 0 0 1 .6-9A5.500 5.500 0 0 1 18 10.500 3.800 3.800 0 0 1 17.500 18H7z"/>`,
   "shield": `<path d="M12 3l7 3v5.2c0 4.3-2.9 7.9-7 9.8-4.1-1.9-7-5.5-7-9.8V6l7-3z"/><path d="M9 12l2.2 2.2L15 10.4"/>`,
-  "car": `<path d="M4 16.500v-3.500l2-5h12l2 5v3.500M4 16.500h16M5.500 16.500v2.500M18.500 16.500v2.500M4.500 13h15"/>`,
+  // not from the portal's set: the car of the energy flow drawing (flow_scene.ts), as a small silhouette
+  "car": `<g transform="translate(.4 7.900) scale(.232)" style="fill:currentColor;stroke:none"><path fill-rule="evenodd" d="M4,25 Q1.5,18 5,13.5 L12,12.5 C24,5 36,2 48,2 C60,2 67,7 74,12 C84,13 93,15 96,19 Q98,23 96,26 L88,26 A9,9 0 0 0 70,26 L29,26 A9,9 0 0 0 11,26 L4,25 Z M23,12.500 C30,8 37,6 44,6 V12.500 Z M49,6 C56,6.200 61,8.800 65,12.500 H49 Z"/><circle cx="20" cy="26" r="5" style="fill:none;stroke:currentColor;stroke-width:4"/><circle cx="79" cy="26" r="5" style="fill:none;stroke:currentColor;stroke-width:4"/></g>`,
   "charger": `<rect x="5" y="3" width="9" height="18" rx="2"/><path d="M8 7.5h3M9.5 11l-1.5 3h3l-1.5 3"/><path d="M14 9h2.5a2 2 0 0 1 2 2v5.5a1.5 1.5 0 0 0 3 0V8l-2-2.5"/>`,
   "plug": `<path d="M9 2.5v4.5M15 2.5v4.5M6 7h12v4a6 6 0 0 1-12 0V7zM12 17v4.5"/>`,
   "power": `<path d="M12 3.500v8"/><path d="M7 6.300a8 8 0 1 0 10 0"/>`,

@@ -14,7 +14,7 @@ import { homeMeterDay, plugOf } from "./home_day";
 import { stepsRow, STEPS_CSS, type Step } from "./steps";
 import { whyBox, WHY_CSS } from "./why_current";
 
-const VERSION = "0.7.0";
+const VERSION = "0.7.1";
 
 type HassEntity = { entity_id: string; state: string; attributes: Record<string, any> };
 type EntReg = { entity_id: string; device_id?: string; platform?: string; translation_key?: string };
@@ -137,7 +137,7 @@ const I18N: Record<string, Record<string, string>> = {
     min_short: "perc", self: "önellátás", pv_long: "Napelem", house_tot: "Ház összesen", grid_in: "Hálózatból",
     bat_chg: "Akku töltés", bat_dis: "Akku kisütés", ev_own: "{n} % saját",
     vg: "Invertervédelem", vg_watch: "figyel", vg_on: "bekapcsolva", vg_act: "aktív", vg_min: "aktív, legalább {a} A",
-    ctl_on: "EKEPC2 áram alatt", ctl_off: "EKEPC2 áramtalanítva", ctl_boot: "Az EKEPC2 indul",
+    ctl_on: "Töltésvezérlő áram alatt", ctl_off: "Töltésvezérlő áramtalanítva", ctl_boot: "A töltésvezérlő indul",
     wait_sun: "Napelem-többletre vár", wait_auto: "Magától újraindulhat",
     st_power: "Táp", st_chg: "Töltés", st_on: "be", st_off: "ki", st_boot: "indul", st_ready: "kész", st_stopped: "leállítva",
     st_fault: "hiba", st_in: "bedugva", st_out: "nincs", st_unseen: "nem látja", st_wait: "vár", st_idle: "áll",

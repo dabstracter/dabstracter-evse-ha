@@ -9,7 +9,7 @@ internet nélkül is működik. A csomagban két telefonra tervezett Lovelace k�
 
 | | |
 |---|---|
-| Verzió | 0.7.0 ([változásnapló](CHANGELOG.md)) |
+| Verzió | 0.7.1 ([változásnapló](CHANGELOG.md)) |
 | Home Assistant | 2025.1 vagy újabb (a logó megjelenítéséhez 2026.x) |
 | Töltő firmware | 2.8.76 vagy újabb (`/api/mini`) |
 | P1 mérő firmware | 0.5.65 vagy újabb |
@@ -294,7 +294,7 @@ Felülírható szerepek: `status`, `power`, `current`, `session`, `mode`, `amps`
 Egy képernyő a mindennapi használatra, a teljes kártya magasságának kb. harmada:
 
 - balra az állapot, jobbra nagyban a teljesítmény; alattuk áram, munkamenet kWh, idő és költség;
-  álló töltésnél az, hogy mire vár, és szünet-relénél az, hogy az EKEPC2 mióta van áram alatt;
+  álló töltésnél az, hogy mire vár, és szünet-relénél az, hogy a töltésvezérlő mióta van áram alatt;
 - **három lépés**: Táp → Autó → Töltés, ami kész, az zöld (szünet-relé nélkül az első lépés maga a töltő);
 - vékony **energiasín**: honnan jön az áram (napelem / hálózat / akku színei), az értékekkel és kis jelzésekkel:
   kedvezményes sáv %, aktív limit, célidő. Töltés közben finoman áramlik;

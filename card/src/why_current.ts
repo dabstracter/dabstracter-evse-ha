@@ -77,7 +77,7 @@ export function whyBox(w: Why | undefined, l: string, loc: string, goFast?: () =
   if (b && "fuse" in b) keys.push([t("k_free"), b.free, FREE]);
   const end = b ? `${t("fuse" in b ? "k_fuse" : "k_cap")} ${total} A` : "";
   return html`<div class="whyb ${tone}">
-    <div class="wh"><span class="wi">${icon(ico)}</span><span>${t(w.reason)}</span><b>${w.set} / ${w.cap} A</b></div>
+    <div class="wh"><span class="wi">${icon(ico, ico === "car" ? "lg" : "")}</span><span>${t(w.reason)}</span><b>${w.set} / ${w.cap} A</b></div>
     ${b ? html`<div class="wb" role="img" aria-label=${[...keys.map((x) => `${x[0]} ${x[1]} A`), end].join(", ")}>
         ${seg.map((x) => html`<i style="width:${(x[1] / sum) * 100}%;background:${x[2]}"></i>`)}</div>
       <div class="wk">${keys.map((x) => html`<span><i style="background:${x[2]}"></i>${x[0]} ${x[1]} A</span>`)}<span>${end}</span></div>` : nothing}
